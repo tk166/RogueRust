@@ -2690,7 +2690,47 @@ pub extern "C" fn rd_env_step(index: i32) -> i32 {
         session.reward = 0;
         return -1;
     }
+    // §416：**战斗内的每一步都进回放脚本**（`a` = 手牌槽 / `b` = 目标槽 / 第 5 列 = 战斗哈希）。
+    //
+    // 没有这一条时，一场战斗在脚本里只有 `fight_begin` / `fight_end`，里面打的每一张牌都不在 ——
+    // 于是"战斗内的 bug"根本没法回放（只能重建，而重建猜不出手牌顺序）。
+    if let Some(run) = crate::run::run_slot().as_mut() {
+        let (kind, hand, target) = match action.kind {
+            ACTION_PLAY => (crate::run::K_PLAY, action.arg0, action.arg1),
+            _ => (crate::run::K_END_TURN, -1, -1),
+        };
+        run.log_fight_step(kind, hand, target);
+    }
     0
+}
+
+/// §416：回放用 —— 在**当前**动作表里找"这张牌打这个目标"那一条的槽位（`-1` = 没有）。
+///
+/// 回放脚本记的是 `(手牌槽, 目标槽)` 而不是动作下标：下标会随动作表重建而漂，
+/// 而"哪张牌打谁"是**玩家动作的语义**。
+pub(crate) fn env_action_index_for_play(hand: i32, target: i32) -> i32 {
+    let Ok(session) = ensure_session() else {
+        return -1;
+    };
+    session
+        .actions
+        .iter()
+        .position(|action| {
+            action.kind == ACTION_PLAY && action.arg0 == hand && action.arg1 == target
+        })
+        .map_or(-1, |index| index as i32)
+}
+
+/// §416：回放用 —— "结束回合"那一条的槽位（`-1` = 没有）。
+pub(crate) fn env_action_index_for_end_turn() -> i32 {
+    let Ok(session) = ensure_session() else {
+        return -1;
+    };
+    session
+        .actions
+        .iter()
+        .position(|action| action.kind == ACTION_END_TURN)
+        .map_or(-1, |index| index as i32)
 }
 
 /// `rd_env_reward()` — last step's reward in 1/1000.

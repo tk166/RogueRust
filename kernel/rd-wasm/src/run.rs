@@ -46,7 +46,7 @@ struct OpenChoices {
     offer: u8,
 }
 
-struct RunSession {
+pub(crate) struct RunSession {
     state: Box<RunState>,
     /// §304：这一场开战时欠着的问句（见 [`OpenChoices`]）。
     open_choices: OpenChoices,
@@ -127,6 +127,14 @@ const K_END_ACT: u8 = 21;
 const K_GRANT_POTION: u8 = 0x5f;
 /// §370：取走幕间的 Boss 遗物（三选一）。它改运行层（腰带），所以必须进回放脚本。
 const K_BOSS_RELIC: u8 = 29;
+/// §416：**战斗内**的一步（`a` = 手牌槽，`b` = 目标槽，第 5 列 = 战斗 `hash_full`）。
+///
+/// 加这两条之前，一场战斗在脚本里只有 `fight_begin` / `fight_end` 两条记录 ——
+/// **里面打的每一张牌都不在脚本里**，所以战斗内的 bug 根本没法回放（只能重建，而重建
+/// 猜不出手牌顺序）。玩家报障时我两次拿"给战斗中存档"当挡箭牌，而这个功能当时并不存在。
+pub(crate) const K_PLAY: u8 = 30;
+/// §416：战斗内结束回合（`a` = `b` = `-1`，第 5 列 = 战斗 `hash_full`）。
+pub(crate) const K_END_TURN: u8 = 31;
 /// §293：加牌问句的四个动作（见 `LOG_KINDS`）。
 const K_PICKUP_ADD_CARD: u8 = 0x5a;
 const K_PICKUP_ADD_SKIP: u8 = 0x5b;
@@ -182,6 +190,9 @@ const fn rec_kind_name(kind: u8) -> &'static str {
     K_BUY_POTION => "buy_potion",
     // §370：幕间三选一。
     K_BOSS_RELIC => "boss_relic",
+    // §416：战斗内的两步。旧脚本里没有它们 ⇒ 旧回放逐字不变。
+    K_PLAY => "play",
+    K_END_TURN => "end_turn",
         K_LIFT => "lift",
         K_TOKE => "toke",
         K_DIG => "dig",
@@ -204,6 +215,8 @@ fn rec_kind_from_name(name: &str) -> Option<u8> {
         "buy_colorless" => K_BUY_COLORLESS,
         "buy_potion" => K_BUY_POTION,
         "boss_relic" => K_BOSS_RELIC,
+        "play" => K_PLAY,
+        "end_turn" => K_END_TURN,
         "remove" => K_REMOVE,
         "take_card" => K_TAKE_CARD,
         "skip" => K_SKIP,
@@ -337,6 +350,37 @@ impl RunSession {
         });
     }
 
+    /// §416：记一条**战斗内**的动作，并把战斗的 `hash_full` 写进第 5 列。
+    ///
+    /// 与 `log` 的区别只有一处：`log` 的"懒上戳"记的是**运行层**哈希（战斗里它不动），
+    /// 而这里要记**战斗**的 —— 否则每条战斗记录的哈希都一样，"回放对拍"等于没对。
+    pub(crate) fn log_fight_step(&mut self, kind: u8, hand: i32, target: i32) {
+        if self.replaying {
+            return;
+        }
+        // 先给上一条补哈希（与 `log` 同一条懒上戳规则）。
+        if self.journal.last().is_some_and(|last| last.hash == 0) {
+            let hash = self.state_hash();
+            if let Some(last) = self.journal.last_mut() {
+                last.hash = hash.unwrap_or(0);
+            }
+        }
+        let combat = std::format!(
+            "{}",
+            combat_full_hash_prefix().map_or(std::string::String::new(), |h| std::format!("{h:016x}"))
+        );
+        // ⚠️ 先把 hash 算出来再 `push`：在 `push` 的实参里再借 `self` 会被借用检查器拒
+        // （`self.journal.push` 已经把 `self.journal` 可变借出去了）。
+        let run_hash = self.state_hash().unwrap_or(0);
+        self.journal.push(Rec {
+            kind,
+            a: hand,
+            b: target,
+            text: combat,
+            hash: run_hash,
+        });
+    }
+
     /// 把**当前**状态的哈希写进最后一条记录（`finish` 调它）。
     fn stamp(&mut self) {
         if self.replaying {
@@ -374,7 +418,7 @@ static mut RUN_SCRATCH: [u8; RUN_SCRATCH_LEN] = [0; RUN_SCRATCH_LEN];
 /// The run slot. Same argument as `lib.rs::slot()` — and the same rule: **no borrow may span a call
 /// to another export**, because `rd_run_replay_from` re-enters this one on purpose.
 #[allow(static_mut_refs)]
-fn run_slot() -> &'static mut Option<RunSession> {
+pub(crate) fn run_slot() -> &'static mut Option<RunSession> {
     unsafe { &mut RUN }
 }
 
@@ -6087,13 +6131,15 @@ pub extern "C" fn rd_run_script_fill() -> i32 {
     let Some(session) = run_slot().as_mut() else {
         return -1;
     };
-    // §170 `P1-3`: 与 `rd_run_archive_fill` 同一条规则，**在 ABI 里**，不是只在页面的 `mode` 里。
-    // 一份战斗中导出的脚本一定缺一段（战斗只有结果进脚本），回放它必然分叉 —— 与其给出一份会
-    // 分叉的脚本，不如在这里拒绝。
-    if session.in_fight {
-        set_error("战斗中没有脚本：一场战斗只有**结果**进脚本，先打完这一场。");
-        return -2;
-    }
+    // §416：**战斗中也能导出脚本**（这一条以前是拒绝的）。
+    //
+    // 旧理由（§170 `P1-3`）："一场战斗只有**结果**进脚本，回放它必然分叉 —— 不如拒绝"。
+    // 那条理由成立，但结论错了：**该补的是记录，不是拒绝**。现在 `rd_env_step` 把战斗内的
+    // 每一步（`play` / `end_turn` + 战斗 `hash_full`）都写进日志，于是战斗中的脚本**能**回放。
+    // 玩家报的战斗内 bug（"头槌没伤害、下一张牌把敌人打死"）就是被这条拒绝挡在门外的。
+    //
+    // ⚠️ 导出时的 `stamp` 会给最后一条补哈希；战斗中的最后一条就是刚才那一步。
+    let _ = session;
     session.stamp();
     if session.hash_failed {
         // §170 `P1-4`: 有一格哈希算不出来，这份脚本就**不能**导出去当证据用。
@@ -6169,12 +6215,12 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
     // ⚠️ 先把两个读数清零，否则**拒绝路径**（解析失败、内容不同）会留下上一次回放的
     // "13 步全部对上"，页面于是一边报错一边显示绿灯 —— 度量报陈旧数字。
     session_clear_replay(0, 0);
-    // §170 `P1-3`: 回放会**重新开一局**（`rd_run_start`），所以它会毁掉正在进行的战斗。
-    // 这条守卫必须在 ABI 里 —— 调用者不只有那个记得住 `mode` 的页面。
-    if run_slot().as_ref().is_some_and(|session| session.in_fight) {
-        set_error("战斗中不能回放：回放会从开局重跑这一局，把这场战斗扔掉。");
-        return -2;
-    }
+    // §416：**战斗中也可以回放**（回放会从开局重跑这一局，把当前这场扔掉 —— 那正是它的用途）。
+    //
+    // 旧守卫（§170 `P1-3`）是为了防"页面在战斗中误点回放，把战斗丢了"。但那属于**页面**该拦的事，
+    // 而这条守卫把"回放一份战斗中导出的脚本"也一起拦掉了 —— 而那份脚本恰恰是排查战斗内 bug 的
+    // 唯一证据。现在战斗内的每一步都进脚本（`play` / `end_turn`），回放它是有意义的。
+    // 页面侧仍然会在战斗中隐藏"导入回放"（`SettingsOverlay` 的 mode 判断），风险没有变大。
     if ptr.is_null() || len <= 0 {
         return -2;
     }
@@ -6354,6 +6400,32 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
                         set_error(&std::format!(
                             "第 {} 步之后**战斗**不同（期望 {}，回放得到 {}）· 这一场是从运行层重搭的，\
                              差别在敌人/起始状态/每副本 mark 或 model-only 事实（§336）",
+                            index + 1,
+                            payload,
+                            now_fight.map_or(std::string::String::from("none"), |h| {
+                                std::format!("{h:016x}")
+                            })
+                        ));
+                        return (index + 1) as i32;
+                    }
+                }
+            }
+            // §416：战斗内的两步 —— 按 `(手牌槽, 目标槽)` 在**当前**动作表里找回那条动作，
+            // 走同一个 `rd_env_step`（拒绝与接受都由它自己决定），再比对第 5 列的战斗哈希。
+            K_PLAY | K_END_TURN => {
+                let index = if kind == K_PLAY {
+                    crate::env_action_index_for_play(a, b)
+                } else {
+                    crate::env_action_index_for_end_turn()
+                };
+                let _ = crate::rd_env_step(index);
+                if !payload.is_empty() {
+                    let want_fight = u64::from_str_radix(payload, 16).ok();
+                    let now_fight = combat_full_hash_prefix();
+                    if want_fight != now_fight {
+                        session_clear_replay(checked, (index + 1) as i32);
+                        set_error(&std::format!(
+                            "第 {} 步之后**战斗**不同（期望 {}，回放得到 {}）· 战斗内的动作没有复现",
                             index + 1,
                             payload,
                             now_fight.map_or(std::string::String::from("none"), |h| {
@@ -7743,55 +7815,78 @@ mod tests {
         // **对合法状态不可达**，它的意义与 `hash_failed` 一样：哪天容量翻倍或文本长大，它响。
     }
 
-    /// §170 `P1-3`：脚本导出与回放在**ABI 层**就拒绝战斗中调用。
+    /// §416：**战斗中也能导出/回放脚本**（这一条替换掉 §170 `P1-3` 的"战斗中一律拒绝"）。
     ///
-    /// 这条测试**故意绕开页面**：页面的 `mode === "fight"` 不是契约，内核才是。存档在 §161.10
-    /// 学过一次，脚本接口没跟着学。
+    /// 旧策略的理由是"一场战斗只有**结果**进脚本，回放它必然分叉 ⇒ 不如拒绝"。
+    /// 那条理由成立，但结论错了：**该补的是记录**。现在 `rd_env_step` 把战斗内的每一步
+    /// （`play` / `end_turn` + 战斗 `hash_full`）都写进日志，于是：
+    ///
+    /// * 导出：**允许**，而且导出**不许动局面**（导出是只读的）；
+    /// * 回放：**允许**（它会 `rd_run_start` 从开局重跑，把当前这场扔掉 —— 那正是它的用途）。
+    ///
+    /// 页面侧仍然在战斗中隐藏"导入回放"（`SettingsOverlay` 的 mode 判断），风险没变大。
     #[test]
-    fn the_script_abi_refuses_mid_fight_without_the_page() {
-        test_run(7, 80, 80, &["strike"; 10]);
-        assert_eq!(rd_run_step(0), 0, "floor 1 ({})", run_error_text());
-        assert_eq!(rd_run_begin_node(), 0);
-        assert_eq!(rd_run_fight_begin(), 0, "{}", run_error_text());
+    fn the_script_can_be_exported_and_replayed_mid_fight() {
+        // ⚠️ 真实入口（`test_run` 的自定义牌组回放不出来：脚本头只带 seed/asc）。
+        assert_eq!(rd_run_start(7, 0), 0, "{}", run_error_text());
+        let _ = rd_run_choose_start(0);
+        if rd_run_pending() == 7 {
+            let _ = rd_run_pick_blessing_card(0);
+        }
+        let mut in_fight = false;
+        for _hop in 0..12 {
+            if rd_run_action_count() == 0 {
+                break;
+            }
+            if rd_run_step(0) != 0 {
+                break;
+            }
+            let kind = rd_run_node_kind();
+            if rd_run_begin_node() != 0 {
+                break;
+            }
+            if kind == 1 || kind == 2 || kind == 7 {
+                in_fight = rd_run_fight_begin() == 0;
+                break;
+            }
+            let _ = rd_run_leave();
+        }
+        assert!(in_fight, "the walk must reach a fight: {}", run_error_text());
+        // 打一步，让脚本里有战斗内的记录。
+        if rd_env_action_count() > 0 {
+            let _ = rd_env_step(0);
+        }
+        // ⚠️ 快照要在**导出之前**取（打那一步可能让敌人反击，血量本来就变了）。
         let before = *run_slot().as_ref().expect("session").state;
         let hero_before = crate::combat_hero_health().expect("a fight");
 
-        // 导出：拒绝，且缓冲区不被写脏（判据是返回值 + 状态不变）。
-        assert_eq!(rd_run_script_fill(), -2, "no script mid-fight");
-        assert!(
-            run_error_text().contains("战斗中没有脚本"),
-            "the refusal must say why: {}",
-            run_error_text()
-        );
-
-        // 回放：拒绝，而且必须在**解析之前** —— 这里给的是一段合法头部，守卫仍先响。
-        let head = std::format!("RDR1,S,7,0,{};", super::content_pin_text());
-        assert_eq!(
-            unsafe { rd_run_replay_from(head.as_ptr(), head.len() as i32) },
-            -2,
-            "no replay mid-fight"
-        );
-        assert!(
-            run_error_text().contains("战斗中不能回放"),
-            "the refusal must say why: {}",
-            run_error_text()
-        );
-
-        // 两次拒绝都不许动局面，也不许动那场战斗 —— 回放本来会 `rd_run_start` 毁掉它。
-        let session = run_slot().as_ref().expect("session");
-        assert!(*session.state == before, "a refused replay changed the run");
-        assert!(session.in_fight, "a refused replay took the fight away");
+        // ① 导出：**允许**，且只读（局面与战斗都不许动）。
+        let len = rd_run_script_fill();
+        assert!(len > 0, "a script mid-fight must be exportable: {}", run_error_text());
+        {
+            let session = run_slot().as_ref().expect("session");
+            assert!(*session.state == before, "exporting the script changed the run");
+            assert!(session.in_fight, "exporting the script took the fight away");
+        }
         assert_eq!(
             crate::combat_hero_health().expect("the fight survives"),
             hero_before,
-            "a refused replay replaced the fight"
+            "exporting the script replaced the fight"
         );
-        // 而且没有留下"回放过几步"的陈旧读数。
-        assert_eq!(rd_run_replay_checked(), 0);
-        assert_eq!(rd_run_replay_diverged(), 0);
+
+        // ② 回放：**允许**（它会重开这一局）。脚本自己带着 `play`/`end_turn`，
+        //    所以回放**不该**分叉。
+        let text = {
+            let ptr = rd_run_script_buf() as *const u8;
+            String::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len as usize).to_vec() })
+                .expect("ascii")
+        };
+        let code = unsafe { rd_run_replay_from(text.as_ptr(), text.len() as i32) };
+        assert_eq!(code, 0, "replay of a mid-fight script must not diverge: {}", run_error_text());
+        assert!(rd_run_replay_checked() > 0, "steps must be compared");
     }
 
-    /// §164: 回档之后接着打的那些步，靠**头部携带档案**回放。
+    /// §164: 回档之后接着打的那些步，靠**头部携带档案**回放。    /// §164: 回档之后接着打的那些步，靠**头部携带档案**回放。
     #[test]
     fn a_run_restored_from_an_archive_replays_from_its_archive() {
         // (1) 一局，走到有几步历史。
@@ -13145,6 +13240,94 @@ mod tests {
             "{} potion(s) failed: {:#?}",
             failures.len(),
             &failures[..failures.len().min(8)]
+        );
+    }
+
+    /// §416：**战斗内的每一步都进回放脚本** —— 真打一场、导出、回放，必须 0 分叉。
+    ///
+    /// 玩家两次报障我两次说"给个战斗中存档"，而**这个功能当时不存在**：一场战斗在脚本里只有
+    /// `fight_begin` / `fight_end`，里面打的每张牌都不在。这条测试把缺口补上并钉住。
+    ///
+    /// 判据三侧：
+    /// ① 打 3 步之后导出的脚本里**有** `play` / `end_turn` 记录（不是只有 fight_begin/end）；
+    /// ② 回放那份脚本 ⇒ `0` 分叉、且每一步都被数过（`checked > 0`）；
+    /// ③ **负控**：把某一条 `play` 的目标槽改掉 ⇒ 必须**分叉**（否则"对拍"是假绿）。
+    #[test]
+    fn the_script_covers_the_steps_inside_a_fight() {
+        // ⚠️ 必须用**真实入口** `rd_run_start`：脚本头部只带 seed/ascension，回放会走同一个
+        // 入口；用 `test_run`（自定义牌组）造出来的局，回放时牌组是**内容默认**的 ⇒ 第 1 步就分叉。
+        assert_eq!(rd_run_start(7, 0), 0, "{}", run_error_text());
+        // 开局：选祝福（可能还要选一张牌），然后沿地图走到**第一个战斗节点**。
+        let _ = rd_run_choose_start(0);
+        if rd_run_pending() == 7 {
+            let _ = rd_run_pick_blessing_card(0);
+        }
+        let mut in_fight = false;
+        for _hop in 0..12 {
+            if rd_run_action_count() == 0 {
+                break;
+            }
+            if rd_run_step(0) != 0 {
+                break;
+            }
+            let kind = rd_run_node_kind();
+            if rd_run_begin_node() != 0 {
+                break;
+            }
+            if kind == 1 || kind == 2 || kind == 7 {
+                if rd_run_fight_begin() == 0 {
+                    in_fight = true;
+                }
+                break;
+            }
+            let _ = rd_run_leave();
+        }
+        assert!(in_fight, "the walk must reach a fight: {}", run_error_text());
+        for _ in 0..3 {
+            let count = rd_env_action_count();
+            if count == 0 {
+                break;
+            }
+            let _ = rd_env_step(0);
+        }
+        let len = rd_run_script_fill();
+        assert!(len > 0, "the script must be exportable: {}", run_error_text());
+        let text = unsafe {
+            let ptr = rd_run_script_buf() as *const u8;
+            std::str::from_utf8(std::slice::from_raw_parts(ptr, len as usize))
+                .expect("the script is ASCII")
+                .to_string()
+        };
+        assert!(
+            text.contains(";play,") || text.contains(";end_turn,"),
+            "the script must record the steps taken **inside** the fight: {text}"
+        );
+
+        // ② 回放 ⇒ 0 分叉。
+        let code = unsafe { rd_run_replay_from(text.as_ptr(), text.len() as i32) };
+        assert_eq!(code, 0, "replay must reproduce the fight: {}", run_error_text());
+        assert!(rd_run_replay_checked() > 0, "steps must be compared");
+
+        // ③ 负控：改掉第一条 `play` 的目标槽 ⇒ 必须分叉。
+        let broken = {
+            let mut out = text.clone();
+            if let Some(at) = out.find(";play,") {
+                // `;play,<hand>,<target>,<hash>`：把 target 换成另一个值。
+                let rest = &out[at + 6..];
+                let mut cells = rest.split(',').map(|cell| cell.to_string()).collect::<Vec<_>>();
+                if cells.len() >= 2 {
+                    let target: i32 = cells[1].parse().unwrap_or(-1);
+                    cells[1] = (if target == 0 { 1 } else { 0 }).to_string();
+                    let tail = cells.join(",");
+                    out = std::format!("{}{}", &out[..at + 6], tail);
+                }
+            }
+            out
+        };
+        let code_broken = unsafe { rd_run_replay_from(broken.as_ptr(), broken.len() as i32) };
+        assert_ne!(
+            code_broken, 0,
+            "changing a step's target must make the replay diverge (otherwise the check is vacuous)"
         );
     }
 

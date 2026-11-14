@@ -12,6 +12,7 @@
 // * 不提供"改状态"的按钮（没有隐藏的作弊入口：那会让闸门绕过整个路由）。
 
 import { useState } from "react";
+import { SCENE } from "../scene.js";
 import type { RunState } from "../RunStore";
 
 export interface SettingsOverlayProps {
@@ -40,6 +41,8 @@ export function SettingsOverlay({
   onExportReplay,
   onImportReplay,
 }: SettingsOverlayProps) {
+  /** §416：战斗中吗（导出允许、导入会丢掉当前这场 ⇒ 要警告）。 */
+  const inFight = state.scene.base === SCENE.combat;
   const [archive, setArchive] = useState("");
   const [importText, setImportText] = useState("");
   const [result, setResult] = useState<string | null>(null);
@@ -273,6 +276,17 @@ export function SettingsOverlay({
           <p className="muted">
             脚本自带 seed / 进阶 / 内容指纹，所以导入**不需要先开一局**；内容版本不同会被直接拒绝。
           </p>
+          {/*
+            §416：战斗内的每一步现在也进脚本（`play` / `end_turn` + 战斗哈希），所以
+            **战斗中也能导出**——这是复现战斗内 bug 的唯一材料。但**导入**会从开局重跑，
+            当前这场会丢掉，所以在这里明确警告一次（不做弹窗，避免"点不动"的模态）。
+          */}
+          {inFight && (
+            <p className="muted" data-replay-midfight>
+              ⚠️ 现在在战斗中：**导出**回放可以（里面含战斗内每一步，正好用来复现战斗内的 bug）；
+              但**导入**会从开局重跑，当前这一场会丢掉。
+            </p>
+          )}
         </section>
 
         <section className="settings-section">
