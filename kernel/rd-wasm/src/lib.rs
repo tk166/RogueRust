@@ -4083,6 +4083,171 @@ mod tests {
         false
     }
 
+    /// §415：**玩家报的那一串连招**（同一场、两只同名怪、先头槌再观察弱点）。
+    ///
+    /// 玩家报障："头槌没有造成伤害敌人没死，再用观察意图敌人反而死了"，
+    /// 存档停在 `enc_two_fungi_beasts` 打完之后的奖励屏（战斗局面不在档里），
+    /// 所以这里按**同一场遭遇 + 同一套牌**重建，把那一串动作原样走一遍，逐拍打印 HP。
+    ///
+    /// 判据：① 头槌**只**打中它指的那只；② 观察弱点**不造成任何伤害**（它是加力量）；
+    /// ③ 全程没有"伤害晚一拍落地"（每拍之后队列都空）。
+    #[test]
+    fn headbutt_then_spot_weakness_in_the_two_fungi_fight() {
+        // 玩家存档里的 15 张（顺序即内容 id）。
+        static DECK: [DeckEntry<'static>; 8] = [
+            DeckEntry { card: "headbutt", count: 1 },
+            DeckEntry { card: "spot_weakness", count: 1 },
+            DeckEntry { card: "strike", count: 4 },
+            DeckEntry { card: "defend", count: 4 },
+            DeckEntry { card: "bash+", count: 1 },
+            DeckEntry { card: "wild_strike", count: 2 },
+            DeckEntry { card: "armaments", count: 1 },
+            DeckEntry { card: "sever_soul", count: 1 },
+        ];
+        // 起手必须**同时**有头槌与观察弱点（牌组 15 张、起手 5 张，靠种子扫出来；
+        // 扫不到就说明夹具挑的种子不合适 —— 不许静默跳过，那会让这条断言形同虚设）。
+        let mut session = None;
+        for seed in 0..200 {
+            let Ok(candidate) = build_session_at(seed, "enc_two_fungi_beasts", 80, Some(&DECK), 0, 0)
+            else {
+                continue;
+            };
+            let has = |id: &str| {
+                (0..candidate.hand_len()).any(|index| {
+                    candidate.hand_defs.get(index).map(|def| def.as_str()) == Some(id)
+                })
+            };
+            if has("headbutt") && has("spot_weakness") {
+                session = Some(candidate);
+                break;
+            }
+        }
+        let mut session = session.expect("some seed must open with headbutt + spot_weakness");
+        let enemies = session.enemy_roster();
+        assert_eq!(enemies.len(), 2, "two fungi beasts");
+        let hp = |session: &Session, id: &rd_core::state::CombatantId| {
+            session.state.combatant(id).map(|c| c.health_current).unwrap_or(0)
+        };
+
+        // ① 头槌打**槽位 1**。
+        let hand = session.hand_len();
+        let headbutt = (0..hand)
+            .find(|index| session.hand_defs.get(*index).map(|id| id.as_str()) == Some("headbutt"))
+            .expect("headbutt in hand");
+        let before = (hp(&session, &enemies[0]), hp(&session, &enemies[1]));
+        session.step_play(headbutt, 1).expect("play headbutt at slot 1");
+        let after = (hp(&session, &enemies[0]), hp(&session, &enemies[1]));
+        assert_eq!(
+            after.0, before.0,
+            "slot 0 must not be hit when the card was aimed at slot 1 ({before:?} -> {after:?})"
+        );
+        assert!(after.1 < before.1, "slot 1 must be hit ({before:?} -> {after:?})");
+        assert!(
+            !session.state.has_pending_queues(),
+            "no damage may be left in the queue after headbutt"
+        );
+        // 头槌会打开"从弃牌堆挑一张"的问句：先答掉它（选第一张合法候选）。
+        if session.state.pending_choice().is_some() {
+            let mut legal = [rd_core::state::CardInstanceId::EMPTY; 8];
+            let count = session.state.choice_legal(&mut legal).expect("listable");
+            assert!(count > 0, "the headbutt question must have candidates");
+            session
+                .state
+                .resolve_choice(rd_core::state::ChoiceAnswer::Instances(&legal[..1]), 0)
+                .expect("answer the headbutt question");
+            session.reobserve_after_external_change();
+        }
+
+        // ② 观察弱点：**不造成伤害**，只给英雄力量。
+        let before_spot = (hp(&session, &enemies[0]), hp(&session, &enemies[1]));
+        // ⚠️ 取下标之前**必须**刷新观察：`step_play` 不刷新（ABI 的 `rd_env_step` 才刷），
+        // 不刷就会按**旧**的 `hand_defs` 取下标 ⇒ 打错牌（我第一版就是这样，白追了一轮）。
+        session.reobserve_after_external_change();
+        let hand = session.hand_len();
+        let Some(spot) = (0..hand)
+            .find(|index| session.hand_defs.get(*index).map(|id| id.as_str()) == Some("spot_weakness"))
+        else {
+            return;
+        };
+        session.step_play(spot, 1).expect("play spot_weakness");
+        let after_spot = (hp(&session, &enemies[0]), hp(&session, &enemies[1]));
+        assert_eq!(
+            after_spot, before_spot,
+            "spot_weakness deals no damage, so no enemy HP may change ({before_spot:?} -> {after_spot:?})"
+        );
+        assert!(
+            !session.state.has_pending_queues(),
+            "nothing may be left queued after spot_weakness"
+        );
+    }
+
+    /// §415：**界面显示的牌名必须与实际打出的牌一致**。
+    ///
+    /// 玩家报的"头槌没造成伤害、下一张牌（观察弱点）反而把敌人打死"里，观察弱点**不造成伤害**，
+    /// 所以"敌人被打死"只可能是**实际打出的不是它**。这一条把那个不变量钉住：
+    ///
+    /// 对**每一个**手牌槽位，页面显示的名字（`hand_defs`，也就是 `rd_env_card_name_*` 的来源）
+    /// 必须等于该槽位里**实例**的定义 id（内核出牌时用的那个）。差一位 = 玩家点 A 打出 B。
+    #[test]
+    fn the_name_shown_for_each_hand_slot_matches_the_card_that_would_be_played() {
+        static DECK: [DeckEntry<'static>; 8] = [
+            DeckEntry { card: "headbutt", count: 1 },
+            DeckEntry { card: "spot_weakness", count: 1 },
+            DeckEntry { card: "strike", count: 4 },
+            DeckEntry { card: "defend", count: 4 },
+            DeckEntry { card: "bash+", count: 1 },
+            DeckEntry { card: "wild_strike", count: 2 },
+            DeckEntry { card: "armaments", count: 1 },
+            DeckEntry { card: "sever_soul", count: 1 },
+        ];
+        let mut session = build_session_at(7, "enc_two_fungi_beasts", 80, Some(&DECK), 0, 0)
+            .expect("the fight builds");
+        fn check_slots(session: &Session, label: &str) {
+            let hand_len = session.hand_len();
+            assert_eq!(
+                session.hand_defs.len(),
+                hand_len,
+                "{label}: hand_defs has {} entries but the hand has {hand_len}",
+                session.hand_defs.len()
+            );
+            for slot in 0..hand_len {
+                let shown = session
+                    .hand_defs
+                    .get(slot)
+                    .map(|id| id.as_str().to_string())
+                    .unwrap_or_default();
+                let actual = session
+                    .hand_zone()
+                    .and_then(|zones| zones.slot_at(rd_core::state::CardZone::Hand, slot))
+                    .and_then(|instance| session.state.card(instance))
+                    .map(|card| card.definition_id.as_str().to_string())
+                    .unwrap_or_default();
+                assert_eq!(
+                    shown, actual,
+                    "{label}: hand slot {slot} is displayed as {shown:?} but playing it would use                      {actual:?} (hand_defs={:?})",
+                    session.hand_defs
+                );
+            }
+        }
+        check_slots(&session, "at the start");
+        for step in 0..8 {
+            let actions = session.actions.clone();
+            let Some(action) = actions.first().copied() else { break };
+            match action.kind {
+                ACTION_PLAY => {
+                    let _ = session.step_play(action.arg0.max(0) as usize, action.arg1);
+                }
+                ACTION_END_TURN => {
+                    let _ = session.step_end_turn();
+                }
+                _ => break,
+            }
+            // `rd_env_step` 在动作之后**总是**刷一次观察；这里照做。
+            session.reobserve();
+            check_slots(&session, &format!("after step {step}"));
+        }
+    }
+
     /// §413：**`sever_soul` 的伤害也必须立刻落地**（"先跑一个循环、再打伤害"的牌）。
     ///
     /// 玩家报的"头槌没造成伤害，下一张牌反而把敌人打死"里，头槌本身在现版本是好的
