@@ -61,6 +61,10 @@ const zh = {
    "name": "哨卫",
    "text": "获得 5 点 格挡 。\n如果这张牌被 消耗 ，\n获得 [R] [R] 。"
   },
+  "patient_guard": {
+   "name": "忍耐守卫",
+   "text": "获得 5 点格挡。保留。"
+  },
   "swift_strike": {
    "name": "迅捷打击",
    "text": "造成 7 点伤害。"
@@ -104,6 +108,10 @@ const zh = {
   "sentinel+": {
    "name": "哨卫+",
    "text": "获得 8 点 格挡 。\n如果这张牌被 消耗 ，\n获得 [R] [R] 。"
+  },
+  "patient_guard+": {
+   "name": "忍耐守卫+",
+   "text": "获得 8 点格挡。保留。"
   },
   "swift_strike+": {
    "name": "迅捷打击+",
@@ -817,6 +825,22 @@ const zh = {
    "name": "深呼吸+",
    "text": "将你的弃牌堆洗牌后放入你的抽牌堆。\n抽 2 张牌。"
   },
+  "insight": {
+   "name": "洞见",
+   "text": "保留。抽 2 张牌。消耗。"
+  },
+  "insight+": {
+   "name": "洞见+",
+   "text": "保留。抽 3 张牌。消耗。"
+  },
+  "miracle": {
+   "name": "奇迹",
+   "text": "保留。获得 1 点能量。消耗。"
+  },
+  "miracle+": {
+   "name": "奇迹+",
+   "text": "保留。获得 2 点能量。消耗。"
+  },
   "mayhem": {
    "name": "乱战",
    "text": "在你的回合开始时，打出你抽牌堆顶部的牌。"
@@ -945,6 +969,14 @@ const zh = {
    "name": "疯狂+",
    "text": "你手牌中一张随机牌在本场战斗中耗能变为0。\n消耗 。"
   },
+  "omega": {
+   "name": "欧米伽",
+   "text": "在你的回合结束时，对所有敌人造成 50 点伤害。"
+  },
+  "omega+": {
+   "name": "欧米伽+",
+   "text": "在你的回合结束时，对所有敌人造成 60 点伤害。"
+  },
   "panache": {
    "name": "神气制胜",
    "text": "你每在同个回合内打出5张牌，就对所有敌人造成 10 点伤害。"
@@ -1048,6 +1080,86 @@ const zh = {
   "bite+": {
    "name": "噬咬+",
    "text": "造成 8 点伤害。\n回复 3 点生命。"
+  },
+  "expunger": {
+   "name": "肃清者",
+   "text": "造成 9 点伤害 X 次。"
+  },
+  "expunger+": {
+   "name": "肃清者+",
+   "text": "造成 15 点伤害 X 次。"
+  },
+  "shiv": {
+   "name": "小刀",
+   "text": "造成 4 点伤害。消耗。"
+  },
+  "shiv+": {
+   "name": "小刀+",
+   "text": "造成 6 点伤害。消耗。"
+  },
+  "smite": {
+   "name": "惩击",
+   "text": "保留。造成 12 点伤害。消耗。"
+  },
+  "smite+": {
+   "name": "惩击+",
+   "text": "保留。造成 16 点伤害。消耗。"
+  },
+  "beta": {
+   "name": "贝塔",
+   "text": "将一张 欧米伽 洗入你的抽牌堆。消耗。"
+  },
+  "beta+": {
+   "name": "贝塔+",
+   "text": "将一张 欧米伽 洗入你的抽牌堆。消耗。"
+  },
+  "through_violence": {
+   "name": "以暴易暴",
+   "text": "保留。造成 20 点伤害。消耗。"
+  },
+  "through_violence+": {
+   "name": "以暴易暴+",
+   "text": "保留。造成 30 点伤害。消耗。"
+  },
+  "j.a.x.": {
+   "name": "J.A.X.",
+   "text": "失去 3 点生命。获得 2 点力量。"
+  },
+  "j.a.x.+": {
+   "name": "J.A.X.+",
+   "text": "失去 3 点生命。获得 3 点力量。"
+  },
+  "safety": {
+   "name": "保险",
+   "text": "保留。获得 12 点格挡。消耗。"
+  },
+  "safety+": {
+   "name": "保险+",
+   "text": "保留。获得 16 点格挡。消耗。"
+  },
+  "become_almighty": {
+   "name": "全能",
+   "text": "获得 3 点力量。"
+  },
+  "become_almighty+": {
+   "name": "全能+",
+   "text": "获得 4 点力量。"
+  },
+  "live_forever": {
+   "name": "永生",
+   "text": "获得 6 点镀甲。"
+  },
+  "live_forever+": {
+   "name": "永生+",
+   "text": "获得 8 点镀甲。"
+  },
+  "fame_and_fortune": {
+   "name": "名利双收",
+   "text": "获得 25 金币。"
+  },
+  "fame_and_fortune+": {
+   "name": "名利双收+",
+   "text": "获得 30 金币。"
   },
   "wish": {
    "name": "许愿",
@@ -2047,6 +2159,10 @@ const zh = {
    "name": "磁力",
    "text": "在每回合开始时，增加一张随机无色牌到你的手牌。"
   },
+  "standard.omega": {
+   "name": "欧米伽",
+   "text": "在你的回合结束时，对所有敌人造成 50 点伤害。"
+  },
   "standard.panache": {
    "name": "神气制胜",
    "text": "你每在同个回合内打出5张牌，就对所有敌人造成 10 点伤害。"
@@ -2426,10 +2542,6 @@ const zh = {
   "standard.no_draw": {
    "name": "无法抽牌",
    "text": "回合开始时不再抽牌。"
-  },
-  "standard.omega": {
-   "name": "欧米伽",
-   "text": "N 回合结束时，对所有敌人造成 50 点伤害。"
   },
   "standard.painful_stabs": {
    "name": "痛苦刺击",

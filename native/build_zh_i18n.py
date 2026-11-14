@@ -111,6 +111,30 @@ POTION_ZH = {
     'flex_potion': ('灵活药水', '获得 5 点力量。回合结束时失去 5 点力量。'),
 }
 
+#: §414：归档里**没有条目**的卡（观者/静默的"生成牌" + `patient_guard`）→ `(中文名, 中文说明)`。
+#:
+#: 这些牌在内容包里存在（`conjure_blade` 造 `expunger`、`beta` 造 `omega` …），但
+#: spire-archive 的卡表里查不到它们的 id（实测 `PATIENTGUARD` / `INSIGHT` / `EXPUNGER` 都不在），
+#: 于是界面上只剩英文名 + 空白说明（玩家报的"patient_guard 没中文也没说明"）。
+#: 名字按官方中文本地化；查不到官方的（`patient_guard` / `expunger`）用**faithful 直译**并标在这里。
+#: ⚠️ 只作显示，规则一律走内容 id。
+CARD_ZH = {
+    'patient_guard': ('忍耐守卫', '获得 5 点格挡。保留。'),
+    'insight': ('洞见', '保留。抽 2 张牌。消耗。'),
+    'miracle': ('奇迹', '保留。获得 1 点能量。消耗。'),
+    'omega': ('欧米伽', '在你的回合结束时，对所有敌人造成 50 点伤害。'),
+    'expunger': ('肃清者', '造成 9 点伤害 X 次。'),
+    'shiv': ('小刀', '造成 4 点伤害。消耗。'),
+    'smite': ('惩击', '保留。造成 12 点伤害。消耗。'),
+    'beta': ('贝塔', '将一张 欧米伽 洗入你的抽牌堆。消耗。'),
+    'through_violence': ('以暴易暴', '保留。造成 20 点伤害。消耗。'),
+    'j.a.x.': ('J.A.X.', '失去 3 点生命。获得 2 点力量。'),
+    'safety': ('保险', '保留。获得 12 点格挡。消耗。'),
+    'become_almighty': ('全能', '获得 3 点力量。'),
+    'live_forever': ('永生', '获得 6 点镀甲。'),
+    'fame_and_fortune': ('名利双收', '获得 25 金币。'),
+}
+
 API = 'https://spire-archive.com/api/sts1/%s?lang=%s&limit=500'
 TABLES = ('cards', 'relics', 'potions', 'monsters')
 
@@ -165,6 +189,31 @@ def upgraded_text(zh_item, en_item):
         return None
     if en_base_nums == en_up_nums:
         return None  # 升级不改数值：沿用基础行是对的
+    out = []
+    cursor = 0
+    for match, base_num, up_num in zip(zh_nums, en_base_nums, en_up_nums):
+        out.append(zh_text[cursor:match.start()])
+        out.append(up_num if base_num != up_num else match.group(0))
+        cursor = match.end()
+    out.append(zh_text[cursor:])
+    return ''.join(out)
+
+
+def patch_numbers(zh_text, en_base, en_up):
+    """把英文基础行→升级行的**数字变化**按位置搬到中文行（§414）。
+
+    与 `upgraded_text` 同一个算法，只是"英文两行"从调用方来（手写表用的就是这个）。
+    三边数字个数不同 ⇒ 返回 `None`（不动）。
+    """
+    if not en_base or not en_up:
+        return None
+    zh_nums = [m for m in re.finditer(r'\d+', zh_text)]
+    en_base_nums = re.findall(r'\d+', en_base)
+    en_up_nums = re.findall(r'\d+', en_up)
+    if not (len(zh_nums) == len(en_base_nums) == len(en_up_nums)):
+        return None
+    if en_base_nums == en_up_nums:
+        return None
     out = []
     cursor = 0
     for match, base_num, up_num in zip(zh_nums, en_base_nums, en_up_nums):
@@ -232,6 +281,10 @@ def main():
                 return cards_zh[candidate]
         return None
 
+    content_description = {
+        card['Id']: (card.get('DescriptionKey') or '') for card in content['Cards']
+    }
+
     upgraded_with_base_text = 0
     for card in content['Cards']:
         card_id = card['Id']
@@ -239,6 +292,23 @@ def main():
         plus_count = len(card_id) - len(card_id.rstrip('+'))
         item = pick_card(name_key.rstrip('+')) or pick_card_by_id(card_id) or pick_card_by_id(name_key)
         if item is None:
+            # §414：归档里没有的 14 张（观者/静默生成牌 + `patient_guard`）走手写表。
+            manual = CARD_ZH.get(card_id.rstrip('+'))
+            if manual:
+                text = manual[1]
+                if plus_count > 0:
+                    # §414：`+` 行按**数字位置**对齐（英文基础/升级说明都在内容里，
+                    # 不依赖归档）。`patient_guard+` 因此从"5 点格挡"变成"8 点格挡"。
+                    base_en = content_description.get(card_id.rstrip('+'), '')
+                    plus_en = content_description.get(card_id, '')
+                    patched = patch_numbers(text, base_en, plus_en)
+                    if patched is not None:
+                        text = patched
+                out['cards'][card_id] = {
+                    'name': manual[0] + ('+' * plus_count),
+                    'text': text,
+                }
+                continue
             problems.append('card %s (NameKey=%r) 没有中文条目' % (card_id, name_key))
             continue
         text = (item.get('description') or '').strip()

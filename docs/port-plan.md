@@ -27234,3 +27234,69 @@ wasm 1,376,321 B；内容闸门期望更新 4 处（巫师蓄力、三处意图�
 
 闸门 **58**（D1 加进 `mechanics-audit`）；内核 819 + 233 + **202**（+3 扫描）；
 wasm 1,376,770 B；`MAX_SELECTED_CARDS` 8 → 10。
+
+---
+
+## §413–§414 卡牌文案补齐 + "写着造成伤害却不掉血"的穷尽判据
+
+玩家报的两条：
+
+1. `patient_guard` 没中文名、也没说明；
+2. "头槌没有造成伤害敌人没死，再用观察意图敌人反而死了"。
+
+### 413.1 头槌：**当前版本复现不出来**
+
+用玩家的存档（诊断构建临时放行内容指纹）回放到一场虱子战，把 `headbutt` 打出去：
+
+```
+打头槌 → 0   动作: {handSlot:0, targetSlot:0}
+结果: accepted | HP 4 → 0        （敌人当场死）
+choice: {source:1, kind:6, min:1, max:1, ...}   （弃牌堆选牌的问句正常打开）
+DOM 敌人标签: ["louse_green 11/11 攻击 5 蜷缩"]   （死掉的那只立刻消失）
+```
+
+⇒ 头槌的伤害**立刻落地**，问句照常打开，界面也立刻更新。玩家看到的现象最可能是
+**§411 那个"静态表当活名单"**（旧版本：出牌目标走 `plan.enemies`，分裂/召唤之后槽位越界 ⇒
+伤害打空），而那张牌是**同回合里更早**的一张。
+
+### 413.2 把它变成**穷尽**判据（这才是这条报障的价值）
+
+单张牌复现不出来，不等于这一类没有洞。所以在 §412 的"每张卡真打一遍"里加了一条：
+
+> **说明里写着"Deal N damage"的牌，打出去必须让敌人掉血。**
+
+（判据读**内容自己的说明**，不解析 IR —— 那是玩家据以判断"这一下该掉血"的依据。）
+
+**要排除的四类**（都写在代码里，附理由）：
+
+| 排除 | 为什么 |
+|---|---|
+| `power` 标签 | `combust` / `flame_barrier` / `juggernaut` / `fire_breathing` / `omega` 的伤害挂在**触发器**上，打出那一刻本来就不该掉血 |
+| `the_bomb` | "At the end of **3 turns**, deal 40" |
+| `flame_barrier` | "**Whenever you are attacked** this turn, deal 4 back" |
+| `expunger` | 次数来自 **mark counter** `standard.expunger_x`，由 `conjure_blade` 在**创建它时**写（`MarkValue: x.cost`）⇒ 单独打一张 0 次是**对的** |
+
+夹具也修了两处（都会造成假红）：**给 9 点能量**（4 费的 `blood_for_blood` 在 3 能量下
+`step_play` 是静默 no-op，看起来像"这张牌没伤害"）、**用 `reobserve` 刷新手牌表**
+（`step_play` 不刷新观察，ABI 的 `rd_env_step` 才刷 —— 我第一版就是按旧表取下标，打错了牌）。
+
+### 413.3 `patient_guard` 与另外 13 张"归档里没有"的牌
+
+`patient_guard` / `insight` / `miracle` / `omega` / `expunger` / `shiv` / `smite` / `beta` /
+`through_violence` / `j.a.x.` / `safety` / `become_almighty` / `live_forever` / `fame_and_fortune`
+—— 这些是**观者/静默的"生成牌"**（`conjure_blade` 造 `expunger`、`beta` 造 `omega` …），
+spire-archive 的卡表里**查不到它们的 id**（实测 `PATIENTGUARD` / `INSIGHT` / `EXPUNGER` 都不在），
+于是界面上只剩英文名 + 空白说明。
+
+修法：生成器加一张手写的 `CARD_ZH`（14 条，名字按官方中文本地化，查不到官方的用 faithful 直译
+并标在注释里），`+` 行**照样按数字位置对齐**（英文基础/升级说明都在**内容**里，不依赖归档）：
+`patient_guard` "获得 5 点格挡" → `patient_guard+` "获得 **8** 点格挡"、
+`insight+` 抽 3、`expunger+` 15 伤害、`through_violence+` 30、`become_almighty+` 4 力量。
+
+覆盖：**295/295 张卡有中文名与说明**（闸门 56 的"未翻译白名单"从 15 个 id 缩到 2 个 ——
+只剩 `j.a.x.` / `jax`，它们的**官方名字就是拉丁缩写 `J.A.X.`**）。
+
+### 414 数字
+
+闸门 **58**；内核 819 + 233 + **204**（+2：头槌 / 断魂的"伤害立刻落地"）；
+wasm 1,376,770 B；卡牌中文 295/295。

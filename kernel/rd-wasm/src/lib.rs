@@ -4048,6 +4048,136 @@ mod tests {
         );
     }
 
+    /// 这张牌的说明里有没有"Deal N damage"（N 是字面量）。
+    ///
+    /// 用它而不是解析 IR：说明是**玩家看到的那句话**，也就是玩家据以判断"这一下应该掉血"的依据。
+    /// 按格挡/按 X 的写法没有字面量，自动被排除（那些牌的伤害本来就要看局面）。
+    fn card_says_it_deals_damage(
+        content: &'static rd_core::content::Content<'static>,
+        card_id: &str,
+    ) -> bool {
+        let Some(entry) = content.lookup_in(card_id, rd_core::content::EK_CARD) else {
+            return false;
+        };
+        let Some(row) = content.row(rd_core::content::Table::Card, u32::from(entry.index)) else {
+            return false;
+        };
+        let Some(card) = rd_core::content::CardRow::new(row) else {
+            return false;
+        };
+        let cell = card.description_key();
+        let Some(text) = content.string(cell) else {
+            return false;
+        };
+        // "Deal 9 damage" / "Deals 3 damage" / "Deal 5 damage to ALL enemies X times"
+        let lower = text.to_ascii_lowercase();
+        let mut rest = lower.as_str();
+        while let Some(at) = rest.find("deal") {
+            rest = &rest[at + 4..];
+            let trimmed = rest.trim_start_matches(|c: char| c == 's' || c.is_whitespace());
+            let digits: String = trimmed.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if !digits.is_empty() && trimmed[digits.len()..].trim_start().starts_with("damage") {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// §413：**`sever_soul` 的伤害也必须立刻落地**（"先跑一个循环、再打伤害"的牌）。
+    ///
+    /// 玩家报的"头槌没造成伤害，下一张牌反而把敌人打死"里，头槌本身在现版本是好的
+    /// （`headbutt_deals_its_damage_before_the_choice` 已证）。真正会"晚一拍"的形状是
+    /// **循环在前、伤害在后**：`forEachCardInZone` 每张牌一次续延，若排空提前收手，
+    /// `dealDamage` 就要等下一次动作 —— 玩家看到的就是"这一下没打、下一张牌把它打死了"。
+    ///
+    /// 判据：打完 `sever_soul` 之后目标**立刻**掉 16 血，且队列是空的。
+    #[test]
+    fn sever_soul_deals_its_damage_immediately() {
+        static DECK: [DeckEntry<'static>; 2] = [
+            DeckEntry { card: "sever_soul", count: 5 },
+            DeckEntry { card: "defend", count: 5 },
+        ];
+        let mut session = build_session_at(7, "enc_two_fungi_beasts", 200, Some(&DECK), 0, 0)
+            .expect("the fight builds");
+        let target = session.combatant_at_slot(0).expect("an enemy in slot 0");
+        let hp_before = session.state.combatant(&target).expect("alive").health_current;
+        let hand = session.hand_len();
+        let slot = (0..hand)
+            .find(|index| {
+                session.hand_defs.get(*index).map(|id| id.as_str()) == Some("sever_soul")
+            })
+            .expect("sever_soul in hand");
+        session.step_play(slot, 0).expect("play sever_soul");
+        let hp_after = session
+            .state
+            .combatant(&target)
+            .map(|c| c.health_current)
+            .unwrap_or(0);
+        assert!(
+            hp_before - hp_after >= 16,
+            "sever_soul must deal 16 immediately: {hp_before} -> {hp_after}"
+        );
+        assert!(
+            !session.state.has_pending_queues(),
+            "nothing may be left queued after the play"
+        );
+    }
+
+    /// §413：**头槌的伤害必须立刻落地**（玩家报的"头槌没造成伤害，下一张牌反而把敌人打死"）。
+    ///
+    /// `headbutt` 的程序是 `sequence[dealDamage, chooseCards(弃牌堆→抽牌堆顶)]`：
+    /// 伤害是**入队**的请求，而 `chooseCards` 会**挂起**节目等玩家选牌。
+    /// 若"挂起"让伤害请求停在队列里，玩家就会看到"这一下没掉血、下一张牌把它打死了"。
+    ///
+    /// 判据三侧（弃牌堆**空**与**非空**各一遍 —— 空的时候问句根本问不出来）：
+    /// ① 出牌之后目标**立刻**掉血；② 出牌之后 `pending_choice` 与否都不影响 ①；
+    /// ③ 队列是空的（没有滞留的伤害请求）。
+    #[test]
+    fn headbutt_deals_its_damage_before_the_choice() {
+        static DECK: [DeckEntry<'static>; 2] = [
+            DeckEntry { card: "headbutt", count: 5 },
+            DeckEntry { card: "defend", count: 5 },
+        ];
+        for discard_has_a_card in [false, true] {
+            let mut session = build_session_at(7, "enc_two_fungi_beasts", 200, Some(&DECK), 0, 0)
+                .expect("the fight builds");
+            let target = session.combatant_at_slot(0).expect("an enemy in slot 0");
+            let hp_before = session.state.combatant(&target).expect("alive").health_current;
+            // 让弃牌堆里有/没有一张牌：`defend` 打出去就进弃牌堆。
+            if discard_has_a_card {
+                let hand = session.hand_len();
+                if let Some(slot) = (0..hand)
+                    .find(|index| session.hand_defs.get(*index).map(|id| id.as_str()) == Some("defend"))
+                {
+                    session.step_play(slot, 0).expect("play a defend");
+                    // ⚠️ `step_play` **不**刷新观察（ABI 的 `rd_env_step` 在动作前后各刷一次）。
+                    // 直接调 `step_play` 之后 `hand_defs` 是旧的 ⇒ 下一次按它取手牌下标会**打错牌**
+                    // （第一版就是这样：headbutt 那个下标指向了另一张 defend，于是"没伤害也没问句"）。
+                    session.reobserve_after_external_change();
+                }
+            }
+            let hand = session.hand_len();
+            let headbutt = (0..hand)
+                .find(|index| session.hand_defs.get(*index).map(|id| id.as_str()) == Some("headbutt"))
+                .expect("headbutt in hand");
+            session.step_play(headbutt, 0).expect("play headbutt");
+
+            let hp_after = session
+                .state
+                .combatant(&target)
+                .map(|c| c.health_current)
+                .unwrap_or(0);
+            assert!(
+                hp_after < hp_before,
+                "headbutt must deal its damage immediately (discard={discard_has_a_card}): {hp_before} -> {hp_after}"
+            );
+            assert!(
+                !session.state.has_pending_queues(),
+                "no damage may be left in the queue after the play (discard={discard_has_a_card})"
+            );
+        }
+    }
+
     /// §412①：**295 张卡逐张真打一遍**，不许有 `StepThrew`。
     ///
     /// 静态扫描看不了"节目跑起来会不会炸"：`sel.eventTarget` 解析不出、`moveCardToZone` 的
@@ -4057,7 +4187,8 @@ mod tests {
     /// `unplayable` 的牌（诅咒/状态）跳过：它们**本来**就打不出去（内容闸门另有一条钉住）。
     #[test]
     fn every_card_can_be_played_without_throwing() {
-        let image = rd_core::content::Content::parse(crate::IMAGE).expect("the image parses");
+        let image: &'static rd_core::content::Content<'static> =
+            Box::leak(Box::new(rd_core::content::Content::parse(crate::IMAGE).expect("the image parses")));
         let mut card_ids: Vec<&'static str> = Vec::new();
         for row in image.rows(rd_core::content::Table::Card) {
             let Some(id) = image.entity_id(rd_core::content::Table::Card, row.index()) else {
@@ -4076,6 +4207,10 @@ mod tests {
                 skipped_unplayable += 1;
                 continue;
             }
+            // **能力牌**跳过"必须立刻掉血"那一条：`combust` / `flame_barrier` / `juggernaut` /
+            // `fire_breathing` / `omega` 的伤害都挂在**触发器**上（回合末、被攻击、获得格挡…），
+            // 打出那一刻本来就不该掉血。第一版没排除它们，一口气报了 10 张假红。
+            let is_power = image.card_has_tag(card_id, "power") == Some(true);
             // ⚠️ `build_session_at` 要 `&'static [DeckEntry]`，所以用 `Box::leak`
             // （每次循环一份，295 份 × 24 字节，可以忽略）。
             let deck: &'static [DeckEntry<'static>] =
@@ -4084,11 +4219,46 @@ mod tests {
                 failures.push(format!("{card_id}: the fight would not build"));
                 continue;
             };
+            // 给 9 点能量：4 费的牌（`blood_for_blood`）在 3 能量下**打不出去**，
+            // 而 `step_play` 对"打不起"是静默 no-op ⇒ 看起来像"这张牌没伤害"（第一版就报了它）。
+            if let Some(hero) = session.hero_id() {
+                if let Some(combatant) = session.state.combatant_mut(&hero) {
+                    let _ = combatant.set_resource(
+                        rd_core::state::ResourceId::new("standard.energy").expect("energy"),
+                        9,
+                        Some(9),
+                    );
+                }
+            }
+            session.reobserve_after_external_change();
             let hand_before = session.hand_len();
             if hand_before == 0 {
                 failures.push(format!("{card_id}: no cards in the opening hand"));
                 continue;
             }
+            // §413：**写着"造成伤害"的牌，打出去必须真的掉血**。
+            // 玩家报的"头槌没造成伤害、下一张牌反而把敌人打死"就是这一类；
+            // 单张牌的判据（头槌 / 断魂）在下面两条专门的测试里，这里是**穷尽**的那一条。
+            // 判据用**内容自己的说明**（"Deal N damage"）：不解析 IR，也就不会因为
+            // 解析器的边界而误报。金额是字面量的牌（`Deal 9 damage`）才算 —— 按格挡/按 X 的
+            // 那种（`Deal damage equal to your Block`）没有字面量，自然被排除。
+            // **伤害不在"打出那一刻"的牌**（说明里写了 damage，但那是别处的触发/稍后的事）：
+            // * `the_bomb` —— "At the end of 3 turns, deal 40"；
+            // * `flame_barrier` —— "Whenever you are attacked this turn, deal 4 back"；
+            // * `expunger` —— 次数来自**mark counter** `standard.expunger_x`，而它由
+            //   `conjure_blade`（观者牌）在**创建这张牌时**写（`MarkValue: x.cost`）。
+            //   单独打一张 `expunger` 是 0 次 —— 那是**对的**，不是 bug。
+            const DEFERRED_DAMAGE: &[&str] = &["the_bomb", "flame_barrier", "expunger"];
+            let expects_damage = !is_power
+                && !DEFERRED_DAMAGE.contains(&card_id.trim_end_matches('+'))
+                && card_says_it_deals_damage(&image, card_id);
+            let enemy_hp_before: i32 = session
+                .state
+                .combatants()
+                .iter()
+                .filter(|c| c.team_id.as_str() == "enemy")
+                .map(|c| c.health_current)
+                .sum();
             let played_ok = session.step_play(0, 0).is_ok();
             let threw = session.problems.iter().any(|p| p.contains("StepThrew"));
             // ⚠️ **不能**断言"手牌少一张"：抽牌/弃牌/消耗类会把张数拉回去甚至变多
@@ -4102,6 +4272,21 @@ mod tests {
                     session.problems
                 ));
                 continue;
+            }
+            if expects_damage {
+                let enemy_hp_after: i32 = session
+                    .state
+                    .combatants()
+                    .iter()
+                    .filter(|c| c.team_id.as_str() == "enemy")
+                    .map(|c| c.health_current)
+                    .sum();
+                if enemy_hp_after >= enemy_hp_before {
+                    failures.push(format!(
+                        "{card_id}: says it deals damage but enemy HP stayed {enemy_hp_before}"
+                    ));
+                    continue;
+                }
             }
             played += 1;
         }
