@@ -128,8 +128,9 @@ AREAS = [
             "ui-p4-models", "ui-next-p4", "ui-beats", "ui-next-p5", "ui-mobile",
             "ui-soak-p6", "ui-parity", "ui-deploy", "ui-freeze", "ui-act",
             "ui-curtain", "ui-save", "ui-distributable", "ui-replay", "ui-cardface",
+            "ui-card-hit",
             "ui-serve-port", "ui-map-align", "ui-readout", "ui-layout-words",
-            "ui-cues", "ui-assets", "ui-assets-render",
+            "ui-cues", "ui-assets", "ui-assets-render", "ui-card-hit",
         ],
     },
     {

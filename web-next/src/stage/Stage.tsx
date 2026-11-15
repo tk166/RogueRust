@@ -209,8 +209,26 @@ export function Stage({
       // 命中面：**静止**（不跟着拖拽动画走），位置就是扇形位。视觉是装饰，命中要有静止目标。
       const hit = hitRefs.current[index];
       if (hit) {
-        hit.position.set(local.x, local.y, 1.2 + index * 0.008);
-        hit.rotation.z = local.angle;
+        // §420：命中面必须与**牌面同深**、且与**外接矩形同形**。
+        //
+        // 两个实测出来的坑（都是"点在牌上没反应，再点一下才行"）：
+        // ① 以前这里写死 `z = 1.2`，而牌面在 `FAN_Z`（≈0.5）——差 0.7 个世界单位，透视投影
+        //    就错开：牌 0 的命中矩形 [161,296] 而牌面 [189,315]，**外缘约 24px 是死区**；
+        // ② 牌是**斜着**摆的（±15°），而 `layout.cards` 的 `w/h` 是**外接矩形**。斜矩形在
+        //    中间那一行比外接矩形窄约 19%，所以"外接矩形的边缘"本来就落在牌外面 ——
+        //    悬停（按外接矩形判）会亮，点下去（按斜矩形判）却什么都没有。
+        // ⇒ 命中面直接用**外接矩形**（不旋转、尺寸按角度算），于是"悬停亮的地方"就是
+        //    "点得中的地方"，也正好等于 `layout.cards` 报给闸门/`cardAtScreen` 的那个矩形。
+        // z 随序号单调递增（`fanTransform`），叠放顺序仍然是右压左。
+        hit.position.set(local.x, local.y, local.z);
+        hit.rotation.z = 0;
+        const cos = Math.abs(Math.cos(local.angle));
+        const sin = Math.abs(Math.sin(local.angle));
+        hit.scale.set(
+          (CARD_W * cos + CARD_H * sin) / CARD_W,
+          (CARD_W * sin + CARD_H * cos) / CARD_H,
+          1
+        );
       }
 
       // 投影：**四个角**取屏幕外接矩形（Review P2-D）。
@@ -266,7 +284,6 @@ export function Stage({
       card.hitY = card.y;
     }
     layout.cards = cards;
-
     // ── 敌人：投影中心 + 半径 ────────────────────────────────────────────────
     const enemies: EnemyScreen[] = [];
     scene.enemies.forEach((enemy, index) => {
