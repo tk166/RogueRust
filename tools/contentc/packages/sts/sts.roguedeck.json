@@ -984,7 +984,13 @@
                       "Health": {
                         "kind": "const",
                         "value": {
-                          "Value": 10
+                          "Value": 28
+                        }
+                      },
+                      "MaxHealth": {
+                        "kind": "const",
+                        "value": {
+                          "Value": 28
                         }
                       },
                       "Statuses": [
@@ -1011,7 +1017,13 @@
                       "Health": {
                         "kind": "const",
                         "value": {
-                          "Value": 10
+                          "Value": 28
+                        }
+                      },
+                      "MaxHealth": {
+                        "kind": "const",
+                        "value": {
+                          "Value": 28
                         }
                       },
                       "Statuses": [
@@ -8564,6 +8576,12 @@
                               }
                             }
                           },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 28
+                            }
+                          },
                           "Statuses": [
                             {
                               "StatusDefinitionId": {
@@ -8595,6 +8613,12 @@
                                   "RequiredContextCapabilities": "Source"
                                 }
                               }
+                            }
+                          },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 28
                             }
                           },
                           "Statuses": [
@@ -8723,6 +8747,12 @@
                               }
                             }
                           },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 28
+                            }
+                          },
                           "Statuses": [
                             {
                               "StatusDefinitionId": {
@@ -8754,6 +8784,12 @@
                                   "RequiredContextCapabilities": "Source"
                                 }
                               }
+                            }
+                          },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 28
                             }
                           },
                           "Statuses": [
@@ -10640,6 +10676,12 @@
                               }
                             }
                           },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 10
+                            }
+                          },
                           "Statuses": [
                             {
                               "StatusDefinitionId": {
@@ -10665,6 +10707,12 @@
                                   "RequiredContextCapabilities": "Source"
                                 }
                               }
+                            }
+                          },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 10
                             }
                           },
                           "Statuses": [
@@ -10787,6 +10835,12 @@
                               }
                             }
                           },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 8
+                            }
+                          },
                           "Statuses": []
                         }
                       },
@@ -10805,6 +10859,12 @@
                                   "RequiredContextCapabilities": "Source"
                                 }
                               }
+                            }
+                          },
+                          "MaxHealth": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 8
                             }
                           },
                           "Statuses": []
@@ -37101,6 +37161,12 @@
                       "Value": 10
                     }
                   },
+                  "MaxHealth": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 10
+                    }
+                  },
                   "Statuses": []
                 }
               },
@@ -37112,7 +37178,13 @@
                   "Health": {
                     "kind": "const",
                     "value": {
-                      "Value": 20
+                      "Value": 21
+                    }
+                  },
+                  "MaxHealth": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 21
                     }
                   },
                   "Statuses": []
@@ -40955,6 +41027,12 @@
                     "kind": "const",
                     "value": {
                       "Value": 22
+                    }
+                  },
+                  "MaxHealth": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 20
                     }
                   },
                   "Statuses": []
@@ -48254,6 +48332,12 @@
                       "Value": 52
                     }
                   },
+                  "MaxHealth": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 52
+                    }
+                  },
                   "Statuses": [
                     {
                       "StatusDefinitionId": {
@@ -48276,6 +48360,12 @@
                   "DefinitionId": "bronze_orb",
                   "TeamId": "enemy",
                   "Health": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 52
+                    }
+                  },
+                  "MaxHealth": {
                     "kind": "const",
                     "value": {
                       "Value": 52
@@ -48445,6 +48535,12 @@
                                     "Value": 38
                                   }
                                 },
+                                "MaxHealth": {
+                                  "kind": "const",
+                                  "value": {
+                                    "Value": 38
+                                  }
+                                },
                                 "Statuses": []
                               }
                             }
@@ -48466,6 +48562,12 @@
                                     "Value": 38
                                   }
                                 },
+                                "MaxHealth": {
+                                  "kind": "const",
+                                  "value": {
+                                    "Value": 38
+                                  }
+                                },
                                 "Statuses": []
                               }
                             },
@@ -48475,6 +48577,12 @@
                                 "DefinitionId": "torch_head",
                                 "TeamId": "enemy",
                                 "Health": {
+                                  "kind": "const",
+                                  "value": {
+                                    "Value": 38
+                                  }
+                                },
+                                "MaxHealth": {
                                   "kind": "const",
                                   "value": {
                                     "Value": 38
@@ -58036,6 +58144,12 @@
                       }
                     }
                   },
+                  "MaxHealth": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 65
+                    }
+                  },
                   "Statuses": [
                     {
                       "StatusDefinitionId": {
@@ -58061,6 +58175,12 @@
                           "RequiredContextCapabilities": "Source"
                         }
                       }
+                    }
+                  },
+                  "MaxHealth": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 64
                     }
                   },
                   "Statuses": [

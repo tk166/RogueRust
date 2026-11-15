@@ -4,15 +4,15 @@
   "magic": "0x46434452",
   "source": {
     "path": "D:\\Vibe\\sts-tui\\tools\\contentc\\packages\\sts\\sts.roguedeck.json",
-    "raw_bytes": 2460271,
-    "content_hash_fnv1a32": "0x1C63CD99",
+    "raw_bytes": 2464513,
+    "content_hash_fnv1a32": "0xB6A60DA0",
     "schema_version": 1,
-    "compact_json_bytes": 1045048,
-    "compact_json_without_redundant_children": 1045048
+    "compact_json_bytes": 1046046,
+    "compact_json_without_redundant_children": 1046046
   },
   "totals": {
-    "content.sts.rdcf": 190584,
-    "content.sts.core.rdcf": 152772
+    "content.sts.rdcf": 190644,
+    "content.sts.core.rdcf": 152836
   },
   "header_bytes": 32,
   "directory_bytes": 252,
@@ -28,7 +28,7 @@
       "object_shapes": 99
     },
     "terms": {
-      "distinct": 3883,
+      "distinct": 3884,
       "aux_cells": 3607
     },
     "cards": {
@@ -73,7 +73,7 @@
   "variants": {
     "full": {
       "file": "content.sts.rdcf",
-      "bytes": 190584,
+      "bytes": 190644,
       "flags": 0,
       "sections": [
         {
@@ -101,76 +101,76 @@
           "id": 3,
           "name": "OPF",
           "offset": 101124,
-          "bytes": 3244,
-          "count": 811
+          "bytes": 3248,
+          "count": 812
         },
         {
           "id": 4,
           "name": "TRM",
-          "offset": 104368,
-          "bytes": 41852,
-          "count": 3883
+          "offset": 104372,
+          "bytes": 41908,
+          "count": 3884
         },
         {
           "id": 5,
           "name": "TRW",
-          "offset": 146220,
-          "bytes": 7766,
-          "count": 3883
+          "offset": 146280,
+          "bytes": 7768,
+          "count": 3884
         },
         {
           "id": 6,
           "name": "AUX",
-          "offset": 153988,
+          "offset": 154048,
           "bytes": 7214,
           "count": 3607
         },
         {
           "id": 7,
           "name": "CARD",
-          "offset": 161204,
+          "offset": 161264,
           "bytes": 9440,
           "count": 295
         },
         {
           "id": 8,
           "name": "STAT",
-          "offset": 170644,
+          "offset": 170704,
           "bytes": 6040,
           "count": 151
         },
         {
           "id": 9,
           "name": "EACT",
-          "offset": 176684,
+          "offset": 176744,
           "bytes": 2672,
           "count": 167
         },
         {
           "id": 10,
           "name": "ENCT",
-          "offset": 179356,
+          "offset": 179416,
           "bytes": 1024,
           "count": 64
         },
         {
           "id": 11,
           "name": "REL",
-          "offset": 180380,
+          "offset": 180440,
           "bytes": 1824,
           "count": 152
         },
         {
           "id": 12,
           "name": "ROOT",
-          "offset": 182204,
+          "offset": 182264,
           "bytes": 28,
           "count": 7
         },
         {
           "id": 13,
           "name": "IDX",
-          "offset": 182232,
+          "offset": 182292,
           "bytes": 6648,
           "count": 831
         },
@@ -184,21 +184,21 @@
         {
           "id": 15,
           "name": "EV",
-          "offset": 188880,
+          "offset": 188940,
           "bytes": 288,
           "count": 36
         },
         {
           "id": 16,
           "name": "POT",
-          "offset": 189168,
+          "offset": 189228,
           "bytes": 528,
           "count": 33
         },
         {
           "id": 17,
           "name": "EVND",
-          "offset": 189696,
+          "offset": 189756,
           "bytes": 888,
           "count": 111
         }
@@ -206,7 +206,7 @@
     },
     "core": {
       "file": "content.sts.core.rdcf",
-      "bytes": 152772,
+      "bytes": 152836,
       "flags": 1,
       "sections": [
         {
@@ -234,76 +234,76 @@
           "id": 3,
           "name": "OPF",
           "offset": 65028,
-          "bytes": 3192,
-          "count": 798
+          "bytes": 3196,
+          "count": 799
         },
         {
           "id": 4,
           "name": "TRM",
-          "offset": 68220,
-          "bytes": 40524,
-          "count": 3726
+          "offset": 68224,
+          "bytes": 40580,
+          "count": 3727
         },
         {
           "id": 5,
           "name": "TRW",
-          "offset": 108744,
-          "bytes": 7452,
-          "count": 3726
+          "offset": 108804,
+          "bytes": 7454,
+          "count": 3727
         },
         {
           "id": 6,
           "name": "AUX",
-          "offset": 116196,
+          "offset": 116260,
           "bytes": 7194,
           "count": 3597
         },
         {
           "id": 7,
           "name": "CARD",
-          "offset": 123392,
+          "offset": 123456,
           "bytes": 9440,
           "count": 295
         },
         {
           "id": 8,
           "name": "STAT",
-          "offset": 132832,
+          "offset": 132896,
           "bytes": 6040,
           "count": 151
         },
         {
           "id": 9,
           "name": "EACT",
-          "offset": 138872,
+          "offset": 138936,
           "bytes": 2672,
           "count": 167
         },
         {
           "id": 10,
           "name": "ENCT",
-          "offset": 141544,
+          "offset": 141608,
           "bytes": 1024,
           "count": 64
         },
         {
           "id": 11,
           "name": "REL",
-          "offset": 142568,
+          "offset": 142632,
           "bytes": 1824,
           "count": 152
         },
         {
           "id": 12,
           "name": "ROOT",
-          "offset": 144392,
+          "offset": 144456,
           "bytes": 28,
           "count": 7
         },
         {
           "id": 13,
           "name": "IDX",
-          "offset": 144420,
+          "offset": 144484,
           "bytes": 6648,
           "count": 831
         },
@@ -317,21 +317,21 @@
         {
           "id": 15,
           "name": "EV",
-          "offset": 151068,
+          "offset": 151132,
           "bytes": 288,
           "count": 36
         },
         {
           "id": 16,
           "name": "POT",
-          "offset": 151356,
+          "offset": 151420,
           "bytes": 528,
           "count": 33
         },
         {
           "id": 17,
           "name": "EVND",
-          "offset": 151884,
+          "offset": 151948,
           "bytes": 888,
           "count": 111
         }
@@ -339,10 +339,10 @@
     }
   },
   "timing_seconds": {
-    "json_load": 0.0336,
-    "derive": 0.0742,
-    "encode": 0.0912,
-    "serialize": 0.0374
+    "json_load": 0.0444,
+    "derive": 0.0702,
+    "encode": 0.0921,
+    "serialize": 0.0368
   },
   "peak_heap_mib": 16.3
 }

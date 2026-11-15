@@ -1121,8 +1121,9 @@ INV_ACTIONS = {
                                ("when", None, "counter", "it_is_time_damage", 60, False, "source"),
                                ("when", None, "counter", "it_is_time_damage", 5, True, "source")]),
     # \u00a7138: summoning -- two minions the encounter never lists.
+    # §419：wizard 的出生血从 20 改成 21 —— 定义是 21..25，20 在范围外（`spawn_health` 抓到）。
     "gremlin_leader.summon": ("Buff", [("spawn", "sneaky_gremlin", 10),
-                                              ("spawn", "gremlin_wizard", 20)]),
+                                              ("spawn", "gremlin_wizard", 21)]),
     "shelled_parasite.suck": ("Attack", [("damage", 10, "event"), ("block", 2, "source")]),
     "shelled_parasite.double_strike": ("Attack", [("damage", 6, "event"), ("damage", 6, "event")]),
     # §213: wiki `Chosen`. Four of the five moves carry an A2 damage row; `Hex` / `Drain` are
@@ -3859,6 +3860,51 @@ def check_spawn_statuses(doc):
                              % (where, got, declared))
                     if got:
                         seen.add(definition)
+                    # §419：**血量上限**也是"这个定义的事实"。
+                    declared_max = monsters[definition].get("MaxHealth")
+                    node_max = value.get("MaxHealth")
+                    if node_max is None:
+                        fail("spawn_health." + definition,
+                             "%s: `createCombatant` has no `MaxHealth` -- the kernel would use "
+                             "the spawn's **current** HP as the max (definition says %r)"
+                             % (where, declared_max))
+                    else:
+                        kind = (node_max or {}).get("kind")
+                        if kind != "const":
+                            fail("spawn_health." + definition,
+                                 "%s: `MaxHealth` must be a constant (got kind %r)"
+                                 % (where, kind))
+                        else:
+                            amount = (node_max.get("value") or {}).get("Value")
+                            if amount != declared_max:
+                                fail("spawn_health." + definition,
+                                     "%s: `MaxHealth` %r != `Monsters[].MaxHealth` %r"
+                                     % (where, amount, declared_max))
+                    health = value.get("Health") or {}
+                    if health.get("kind") == "const":
+                        amount = (health.get("value") or {}).get("Value")
+                        # 出生血可以**高于基础上限**：遭遇里滚出来的实例也是这样
+                        # （`HpMin..HpMax`，实测 `dagger` 20..25 会以 22 出场）。
+                        # 所以常量出生血的上界是 **HpMax**，不是 `MaxHealth`。
+                        ceiling = monsters[definition].get("HpMax", declared_max)
+                        if isinstance(amount, int) and isinstance(ceiling, int):
+                            if amount > ceiling:
+                                fail("spawn_health." + definition,
+                                     "%s: spawns at %d HP, above the definition's HpMax %d"
+                                     % (where, amount, ceiling))
+                            if amount < monsters[definition].get("HpMin", amount):
+                                fail("spawn_health." + definition,
+                                     "%s: spawns at %d HP, below the definition's HpMin %r"
+                                     % (where, amount,
+                                        monsters[definition].get("HpMin")))
+                    elif health.get("kind") != "currentHealth":
+                        fail("spawn_health." + definition,
+                             "%s: unknown `Health` kind %r (expected `const` or `currentHealth`)"
+                             % (where, health.get("kind")))
+                    if (monsters[definition].get("MaxHealthAsc") or []):
+                        # 有升档上限的怪：出生点只能写基础值，A7+ 会差几滴 —— 记下来，不假装没有。
+                        print("  note %s: `MaxHealthAsc` exists; a spawned one uses the base %r"
+                              % (definition, declared_max))
             for child in node.values():
                 walk(child, where, seen)
         elif isinstance(node, list):

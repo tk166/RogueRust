@@ -3822,7 +3822,8 @@ fn carry_away_stolen_gold_node(
 ///
 /// 字段：`DefinitionId`（内容里 `Monsters` 的 id）、`Health`（可选表达式，缺省取定义的最大生命）、
 /// `TeamId`（可选字符串，缺省 `enemy`）、`Statuses`（可选条目列表，§418：出生时挂上的状态，
-/// 形状与遭遇记录的 `StartingStatuses` 相同：`{StatusDefinitionId, Stacks}`）。
+/// 形状与遭遇记录的 `StartingStatuses` 相同：`{StatusDefinitionId, Stacks}`）、
+/// `MaxHealth`（可选常量，§419：上限取定义的值；当前血可以超过它）。
 ///
 /// 新实例的 id 由 `CombatState.next_combatant_number` 发号：
 /// `<definition>#<n>` —— **确定性**（同一个 seed 同一条序列），并且一眼能看出它从哪来。
@@ -3841,6 +3842,17 @@ fn create_combatant_node(
 
     // 生命：给了就求值，没给就用定义里的最大生命（`0` = 让 state 用默认）。
     let health = match node.node_field("Health")? {
+        Some(expr) => {
+            let context = ctx.expr_context();
+            crate::expr::eval_int(expr, &context)?
+        }
+        None => 0,
+    };
+    // §419：**上限是定义的事实，不是"出生时那口血"**。以前 `Combatant::new(.., health, health)`
+    // 把当前血同时当上限，于是 Boss 分裂出来的 L 是 `60/60`，而 `Monsters[spike_slime_l].MaxHealth`
+    // 是 64 —— 半血分裂阈值按 60（≤30）而不是 64（≤32），`hpMax` 也不再等于定义。
+    // 内容在出生点写 `MaxHealth`（闸门 `spawn_health` 要求它等于定义），缺省才回落到旧行为。
+    let declared_max = match node.node_field("MaxHealth")? {
         Some(expr) => {
             let context = ctx.expr_context();
             crate::expr::eval_int(expr, &context)?
@@ -3893,9 +3905,17 @@ fn create_combatant_node(
         )));
     }
 
-    let max_health = if health > 0 { health } else { DEFAULT_SPLIT_HEALTH };
+    let max_health = if declared_max > 0 {
+        declared_max
+    } else if health > 0 {
+        health
+    } else {
+        DEFAULT_SPLIT_HEALTH
+    };
+    // 当前血可以是**超过上限**的（StS 的分裂就是这样：孩子带着父体那一刻的血）。
+    let current_health = if health > 0 { health } else { max_health };
     let mut combatant =
-        crate::state::Combatant::new(id, definition_id, team_id, max_health, max_health);
+        crate::state::Combatant::new(id, definition_id, team_id, current_health, max_health);
     // **Who called it.** `ctx.source` is the combatant whose program is running, so a summon from an
     // enemy action names the summoner; the minion flees when that one falls.
     combatant.owner = ctx.source;
