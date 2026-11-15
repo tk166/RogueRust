@@ -2585,11 +2585,19 @@ const zh = {
   },
   "standard.split_acid_l": {
    "name": "分裂：大型酸液",
-   "text": "死亡时分裂成两只中型酸液史莱姆。"
+   "text": "生命降到一半或以下时，分裂成两只中型酸液史莱姆（各带当前生命）。"
+  },
+  "standard.split_acid_m": {
+   "name": "分裂：中型酸液",
+   "text": "生命降到一半或以下时，分裂成两只小型酸液史莱姆（各带当前生命）。"
   },
   "standard.split_spike_l": {
    "name": "分裂：大型尖刺",
-   "text": "死亡时分裂成两只中型尖刺史莱姆。"
+   "text": "生命降到一半或以下时，分裂成两只中型尖刺史莱姆（各带当前生命）。"
+  },
+  "standard.split_spike_m": {
+   "name": "分裂：中型尖刺",
+   "text": "生命降到一半或以下时，分裂成两只小型尖刺史莱姆（各带当前生命）。"
   },
   "standard.spore_cloud": {
    "name": "孢子云",

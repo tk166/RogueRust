@@ -2079,11 +2079,24 @@ impl Session {
         }
 
         self.exec(&[Step::EndOneTurn])?;
-        // `plan.enemies.len() + 2` turns is the whole round plus the hero's own two hops; if the
-        // seat is still not the hero after that, the turn order is not making progress and that
-        // must be loud rather than a hang in the browser.
+        // One hop per **living** combatant, plus the hero's own two; if the seat is still not the
+        // hero after that, the turn order is not making progress and that must be loud rather than
+        // a hang in the browser.
+        //
+        // ⚠️ §418：以前这里是 `plan.enemies.len() + 2` —— 那是**开局静态名单**。Slime Boss 开战
+        // 时名单只有 1 只 ⇒ 上限 3 跳；而 Boss 分裂成 2 只 L、L 再分裂成 2 只 M 之后，一个回合
+        // 需要 4 跳以上，于是“结束回合”被**拒绝**、整场卡死（`every_boss_fight_stays_playable`
+        // 在第 24 轮抓到）。护栏要按**现在活着的**人算，那才是“这个回合最多几跳”。
         let mut hops = 0usize;
-        let limit = self.plan.enemies.len() + 2;
+        let limit = self
+            .state
+            .combatants()
+            .iter()
+            .filter(|unit| {
+                unit.lifecycle_state == rd_core::state::CombatantLifecycleState::Alive
+            })
+            .count()
+            + 2;
         while self.state.result == CombatResult::Ongoing {
             let Some(active) = self.state.active_combatant_id else {
                 return Err("回合机没有活跃战斗员".to_string());
@@ -5025,6 +5038,187 @@ mod tests {
         }
         assert!(acid, "1 Acid Slime (L) must be on the field after its turn");
         assert!(spike, "1 Spike Slime (L) must be on the field after its turn");
+    }
+
+    /// §418：**真实战斗里的整条链**：Boss → 2×L → 2×M → 2×S。
+    ///
+    /// 玩家的原话：「史莱姆老大能够分裂，但是分裂出来的大史莱姆不分裂」。修完之后这条从
+    /// `enc_slime_boss` 真开一局，用**真实伤害**（`resolve_damage` + 宿主的触发器队列）把每一级
+    /// 打到半血，逐级断言"下一代出现了，而且带着自己的下一级状态"。
+    ///
+    /// 为什么不用 `give()` 直接塞状态（`host.rs` 那条就是这么测的）：那样测不到**出生**这一环 ——
+    /// 而 bug 正好在那一环（`node.createCombatant` 造裸战斗员）。两条测试合起来才闭环：
+    /// 这条管"战斗中真的会发生"，那条管"每一级的孩子带什么"。
+    #[test]
+    fn the_whole_slime_chain_runs_in_a_real_fight() {
+        static DECK: [DeckEntry<'static>; 1] = [DeckEntry { card: "strike", count: 10 }];
+        let mut session = build_session_at(7, "enc_slime_boss", 200, Some(&DECK), 0, 0)
+            .expect("the slime boss builds");
+        let content = session.content;
+        let mut host = rd_core::host::Host::new(content);
+        let hero = rd_core::state::CombatantId::new("hero").expect("hero");
+        let boss = rd_core::state::CombatantId::new("slime_boss").expect("boss");
+
+        /// 活着的敌人：(定义名, 当前血, 上限, 身上的状态 id)。
+        fn roster(session: &Session) -> Vec<(String, i32, i32, Vec<String>)> {
+            session
+                .state
+                .combatants()
+                .iter()
+                .filter(|c| {
+                    c.lifecycle_state == rd_core::state::CombatantLifecycleState::Alive
+                        && c.team_id.as_str() == "enemy"
+                })
+                .map(|c| {
+                    let raw = c.id.as_str();
+                    (
+                        raw.split('#').next().unwrap_or(raw).to_string(),
+                        c.health_current,
+                        c.health_max,
+                        c.statuses()
+                            .iter()
+                            .map(|s| s.definition_id.as_str().to_string())
+                            .collect(),
+                    )
+                })
+                .collect()
+        }
+
+        /// 把 `target` 打到**刚好半血**（触发器要真的收到一次 `DamageTaken`）。
+        fn halve(session: &mut Session, host: &mut rd_core::host::Host, hero: &rd_core::state::CombatantId, target: &rd_core::state::CombatantId) {
+            let content = session.content;
+            let half = session.state.combatant(target).expect("target").health_max / 2;
+            session.state.combatant_mut(target).expect("target").health_current = half + 1;
+            {
+                let mut ctx = rd_core::exec::ExecContext::new(
+                    &mut session.state,
+                    Some(*hero),
+                    None,
+                    None,
+                    64,
+                )
+                .with_content(content);
+                rd_core::exec::resolve_damage(&mut ctx, target, 1, false).expect("the hit");
+            }
+            host.try_resolve_pending_queues(&mut session.state).expect("triggers");
+        }
+
+        // ── 第一级：Boss 在自己的回合打出 Split ──────────────────────────────
+        session.state.combatant_mut(&boss).expect("boss").health_current = 60;
+        session.state.current_round = 2;
+        session.reobserve_after_external_change();
+        session.step_end_turn().expect("the boss splits");
+
+        let after_boss = roster(&session);
+        assert_eq!(after_boss.len(), 2, "boss leaves two L slimes: {after_boss:?}");
+        for (definition, _, _, statuses) in &after_boss {
+            let wanted = match definition.as_str() {
+                "acid_slime_l" => "standard.split_acid_l",
+                "spike_slime_l" => "standard.split_spike_l",
+                other => panic!("unexpected child {other}"),
+            };
+            assert!(
+                statuses.iter().any(|s| s == wanted),
+                "{definition} must be born with {wanted}: {statuses:?}"
+            );
+        }
+
+        // ── 第二级：一只 L 被打到半血 → 两只 M ───────────────────────────────
+        let acid_l = session
+            .state
+            .combatants()
+            .iter()
+            .find(|c| c.definition_id.as_str() == "acid_slime_l")
+            .map(|c| c.id)
+            .expect("an acid L");
+        halve(&mut session, &mut host, &hero, &acid_l);
+        let after_l = roster(&session);
+        let mediums: Vec<&(String, i32, i32, Vec<String>)> = after_l
+            .iter()
+            .filter(|(definition, _, _, _)| definition == "acid_slime_m")
+            .collect();
+        assert_eq!(mediums.len(), 2, "the L splits into two M: {after_l:?}");
+        for (_, _, _, statuses) in mediums {
+            assert!(
+                statuses.iter().any(|s| s == "standard.split_acid_m"),
+                "an M must be born with its own split: {statuses:?}"
+            );
+        }
+
+        // ── 第三级：一只 M 被打到半血 → 两只 S（链的末端） ────────────────────
+        let acid_m = session
+            .state
+            .combatants()
+            .iter()
+            .find(|c| c.definition_id.as_str() == "acid_slime_m")
+            .map(|c| c.id)
+            .expect("an acid M");
+        halve(&mut session, &mut host, &hero, &acid_m);
+        let after_m = roster(&session);
+        let smalls: Vec<&(String, i32, i32, Vec<String>)> = after_m
+            .iter()
+            .filter(|(definition, _, _, _)| definition == "acid_slime_s")
+            .collect();
+        assert_eq!(smalls.len(), 2, "the M splits into two S: {after_m:?}");
+        for (_, _, _, statuses) in smalls {
+            assert!(
+                statuses.is_empty(),
+                "the S slime is the end of the chain (no split): {statuses:?}"
+            );
+        }
+    }
+
+    /// §418：Boss 分裂出来的两只 L **带着自己的 split 状态**（玩家报的那一条）。
+    ///
+    /// 之前 `node.createCombatant` 造的是**裸**战斗员（只有 id + 血量）：实测
+    /// `acid_slime_l#000000 statuses=[]` —— 于是链在第一级之后断掉，玩家看到的就是
+    /// "老大能分裂，分裂出来的大史莱姆不分裂"。
+    ///
+    /// 这条只钉"出生时的状态"；"带了这个状态就真的会分裂"由 `host.rs` 的
+    /// `a_large_slime_splits_at_half_health_with_its_current_hp` 覆盖（现在跑到第四级）。
+    #[test]
+    fn the_slime_boss_split_children_carry_their_own_split_status() {
+        static DECK: [DeckEntry<'static>; 1] = [DeckEntry { card: "strike", count: 10 }];
+        let mut session = build_session_at(7, "enc_slime_boss", 200, Some(&DECK), 0, 0)
+            .expect("the slime boss builds");
+        let boss = rd_core::state::CombatantId::new("slime_boss").expect("id");
+        session.state.combatant_mut(&boss).expect("boss").health_current = 60;
+        session.state.current_round = 2;
+        session.reobserve_after_external_change();
+        session.step_end_turn().expect("enemy turn");
+
+        let mut seen: Vec<(String, Vec<String>)> = Vec::new();
+        for combatant in session.state.combatants() {
+            if combatant.lifecycle_state != rd_core::state::CombatantLifecycleState::Alive {
+                continue;
+            }
+            let raw = combatant.id.as_str();
+            let definition = raw.split('#').next().unwrap_or(raw);
+            if definition == "slime_boss" || !definition.starts_with("acid_slime")
+                && !definition.starts_with("spike_slime")
+            {
+                continue;
+            }
+            let carried: Vec<String> = combatant
+                .statuses()
+                .iter()
+                .map(|s| s.definition_id.as_str().to_string())
+                .collect();
+            seen.push((definition.to_string(), carried));
+        }
+
+        assert_eq!(seen.len(), 2, "the boss leaves exactly two slimes: {seen:?}");
+        for (definition, carried) in &seen {
+            let wanted = match definition.as_str() {
+                "acid_slime_l" => "standard.split_acid_l",
+                "spike_slime_l" => "standard.split_spike_l",
+                other => panic!("unexpected split child: {other}"),
+            };
+            assert!(
+                carried.iter().any(|s| s == wanted),
+                "{definition} must be born with {wanted} (otherwise it never splits again): {carried:?}"
+            );
+        }
     }
 
     /// §385：三哨兵的相位是 **1+2**（中间的从 Beam 起手）。

@@ -141,9 +141,11 @@ let killedSlot = null;
 for (let step = 0; step < 60 && killedSlot === null; step += 1) {
   const state = await evaluate("window.__p2.snapshot()");
   if (state.result !== "ongoing") break;
-  // 优先打槽位最小的活敌人
+  // 打**最后一个**活着的敌人：它后面没有人，所以分裂（`destroyCombatant` + 两个孩子，§178）
+  // 不会让任何存活者前移 —— 这样下面那条"保留原槽位"测的是"没有重新编号"，
+  // 而不是"分裂不许挪位"（后者是设计，见 §178 的 `a_spawned_enemy_joins_the_turn_order...`）。
   const alive = state.enemies.filter((enemy) => enemy.alive).map((enemy) => enemy.slot);
-  const targetSlot = alive[0];
+  const targetSlot = alive[alive.length - 1];
   const action =
     state.actions.find(
       (candidate) => candidate.kind === "play" && candidate.targetSlot === targetSlot

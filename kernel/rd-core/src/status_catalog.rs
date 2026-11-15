@@ -815,6 +815,11 @@ pub fn has_behaviour(status_id: &str) -> bool {
             // 10 HP and a fixed pair).
             | "standard.split_spike_l"
             | "standard.split_acid_l"
+            // §418: the same rule one level down (M -> two S). Same shape, so the kernel still
+            // needs no new rule -- but it must be **declared**, or the honesty gate says the
+            // content wrote something nothing acts on.
+            | "standard.split_spike_m"
+            | "standard.split_acid_m"
             // Time Warp: a CardPlayed trigger that ends the turn (§125).
             | "standard.time_warp"
             // Constricted: a `TurnEnded` trigger that deals its own stacks, **ignoring Block**

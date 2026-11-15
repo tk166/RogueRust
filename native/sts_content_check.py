@@ -137,7 +137,8 @@ INV_COUNTS = {
     # §299: +3 (C 类三件 —— 行为全在内容程序里)。
     # §300: +3 (三个新原子各自解锁的那一件).
     # §312: +1 (`standard.malleable`).
-    "statuses": 149,
+    # §418: +2 (`standard.split_spike_m` / `standard.split_acid_m` —— 史莱姆链的第三级)。
+    "statuses": 151,
 }
 
 # inv:§2 / §2.1 -- the hero.
@@ -1659,6 +1660,9 @@ INV_STATUSES = {
     # （触发器清单在下面那张专门的表里）。
     "standard.split_spike_l": [],
     "standard.split_acid_l": [],
+    # §418：同一条机制的第三级（M 史莱姆 → 两只 S）。行为同样只在触发器里。
+    "standard.split_spike_m": [],
+    "standard.split_acid_m": [],
     # §231: Battle Trance 的"本回合不能再抽" —— 规则在内核的抽牌节点里，状态本身没有修饰器。
     "standard.no_draw": [],
     # §238: Double Tap's "next Attack is played twice" -- consumed by `play.rs`'s scope table.
@@ -2645,6 +2649,7 @@ def check_cards_and_actions(doc):
     check_ascension_health(doc)
     check_starting_status_ascension(doc)
     check_spawn_rolls(doc)
+    check_spawn_statuses(doc)
 
 
 # §187：`EACT.ProgramAsc` 的**独立第二份**。每一行都是 wiki 的数字（出处列在
@@ -3807,6 +3812,83 @@ def encounter_enemy_records(encounter):
             yield enemy
 
 
+def check_spawn_statuses(doc):
+    """§418：**出生时**的状态必须等于该定义声明的 `StartingStatuses`。
+
+    玩家的 bug：「史莱姆老大能分裂，但分裂出来的大史莱姆不分裂」。根因是 `node.createCombatant`
+    造的是裸战斗员 —— 内容写着 `Monsters[].StartingStatuses`，而只有**开战**那条路会应用它。
+    现在节点自己带 `Statuses`，于是同一个事实有了两个写法；这条闸门就是让它们不许漂：
+
+    * 每个 `node.createCombatant` 的 `Statuses`（按 id 排序）必须等于
+      `Monsters[DefinitionId].StartingStatuses` 的**整份条目**（id **与层数**）；
+    * 反过来，**有起始状态的怪**在出生点必须写（漏写 = 链在那一级断掉，玩家看不见）；
+    * 名字里带 `split` 的状态必须真的能分裂到下一级（`Then` 里两个 `createCombatant`
+      + 一个 `destroyCombatant`），否则"写着但不生效"。
+
+    ⚠️ 第一版把 `Statuses` 写成**串列表**（只有 id），这条闸门当场抓到两件事：
+    `spike_slime_m` 的 Metallicize 是 **3 层**（串列表只能给 1 层），以及"同一事实两种形状
+    必然漂"。所以形状改成与 `StartingStatuses` 相同，比对也改成整份相等。
+    """
+    print("[7c] spawn statuses (port-stage/§418)")
+    monsters = {m["Id"]: m for m in doc.get("Monsters") or []}
+    if not monsters:
+        fail("spawn_status", "the document has no `Monsters` table")
+        return
+
+    def starting_ids(definition):
+        """整份条目（`{StatusDefinitionId, Stacks}`）—— **层数也是事实**。"""
+        monster = monsters.get(definition)
+        if monster is None:
+            return None
+        return list(monster.get("StartingStatuses") or [])
+
+    def walk(node, where, seen):
+        if isinstance(node, dict):
+            if node.get("kind") == "node.createCombatant":
+                value = node["value"]
+                definition = value["DefinitionId"]
+                declared = starting_ids(definition)
+                if declared is None:
+                    fail("spawn_status." + definition,
+                         "`%s` is spawned but is not in `Monsters`" % definition)
+                else:
+                    got = value.get("Statuses") or []
+                    if got != declared:
+                        fail("spawn_status." + definition,
+                             "%s: spawn says %r, `Monsters[].StartingStatuses` says %r"
+                             % (where, got, declared))
+                    if got:
+                        seen.add(definition)
+            for child in node.values():
+                walk(child, where, seen)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child, where, seen)
+
+    seen = set()
+    for status in doc.get("Statuses") or []:
+        for trigger in status.get("Triggers") or []:
+            walk(trigger.get("Program"), status["Id"], seen)
+    for action in doc.get("EnemyActions") or []:
+        walk(action.get("Program"), action["Id"], seen)
+
+    # 反向：`split` 状态必须真的分裂到下一级（两个 createCombatant + 一个 destroyCombatant）。
+    for status in doc.get("Statuses") or []:
+        if "split" not in status["Id"]:
+            continue
+        for trigger in status.get("Triggers") or []:
+            root = trigger.get("Program", {}).get("Root", {})
+            text = repr(root)
+            creates = text.count("node.createCombatant")
+            destroys = text.count("node.destroyCombatant")
+            if creates != 2 or destroys != 1:
+                fail("spawn_status." + status["Id"],
+                     "a split must create 2 and destroy 1 (got %d creates, %d destroys)"
+                     % (creates, destroys))
+
+    ok("spawn statuses", "%d definitions born with statuses" % len(seen))
+
+
 def check_spawn_rolls(doc):
     """§193: 每条计数器读取都必须被**列出这条动作的那个敌人的**掷骰覆盖。"""
     print("[7b] spawn rolls (port-stage/§193)")
@@ -4192,6 +4274,8 @@ def check_statuses(doc):
                      "standard.sozu", "standard.ancient_tea_set",
                      # §276：L 史莱姆的两条 50% 分裂。
                      "standard.split_spike_l", "standard.split_acid_l",
+                     # §418：M 史莱姆的两条（链的第三级，出生时由 `createCombatant.Statuses` 挂上）。
+                     "standard.split_spike_m", "standard.split_acid_m",
                      # §237: the five trigger-hook powers.
                      "standard.juggernaut", "standard.evolve", "standard.fire_breathing",
                      "standard.dark_embrace", "standard.feel_no_pain",
@@ -4358,6 +4442,9 @@ def check_statuses(doc):
                         # §276：L 史莱姆的 50% 分裂（spawn 的血量是**当前血**）。
                         "standard.split_spike_l": ["DamageTaken"],
                         "standard.split_acid_l": ["DamageTaken"],
+                        # §418：M 史莱姆的同一机制（两级，否则链在第二级断掉）。
+                        "standard.split_spike_m": ["DamageTaken"],
+                        "standard.split_acid_m": ["DamageTaken"],
                         # §283: `snecko_eye` 的**全部**规则都在一条 `TurnStarted` 触发器里
                         # （首回合挂 Confused、每回合抽 2）。
                         "standard.snecko_eye": ["TurnStarted"],

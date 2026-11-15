@@ -54,7 +54,7 @@ export interface BadgeAsset {
   readonly palette: number;
 }
 
-export const ASSET_COUNTS = {"cards": 295, "enemies": 61, "potions": 33, "relics": 152, "statuses": 149};
+export const ASSET_COUNTS = {"cards": 295, "enemies": 61, "potions": 33, "relics": 152, "statuses": 151};
 
 export const PALETTES = [
  {
@@ -3062,6 +3062,14 @@ export const BADGE_ASSETS: Record<"cards" | "relics" | "potions" | "statuses", R
   "standard.draw_card_next_turn": {
    "letters": "SD",
    "palette": 1
+  },
+  "standard.split_spike_m": {
+   "letters": "SS",
+   "palette": 7
+  },
+  "standard.split_acid_m": {
+   "letters": "SS",
+   "palette": 6
   }
  }
 };

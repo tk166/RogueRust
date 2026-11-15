@@ -3821,7 +3821,8 @@ fn carry_away_stolen_gold_node(
 /// `node.createCombatant`：**造一个战斗员**（分裂 / 召唤）。
 ///
 /// 字段：`DefinitionId`（内容里 `Monsters` 的 id）、`Health`（可选表达式，缺省取定义的最大生命）、
-/// `TeamId`（可选字符串，缺省 `enemy`）。
+/// `TeamId`（可选字符串，缺省 `enemy`）、`Statuses`（可选条目列表，§418：出生时挂上的状态，
+/// 形状与遭遇记录的 `StartingStatuses` 相同：`{StatusDefinitionId, Stacks}`）。
 ///
 /// 新实例的 id 由 `CombatState.next_combatant_number` 发号：
 /// `<definition>#<n>` —— **确定性**（同一个 seed 同一条序列），并且一眼能看出它从哪来。
@@ -3924,6 +3925,54 @@ fn create_combatant_node(
             },
         );
     }
+    // §418：**出生时挂上它自己的状态**。
+    //
+    // 之前这里造的是"裸"战斗员（只有定义 id + 血量）。于是 Slime Boss 分裂出来的两只
+    // L 史莱姆**没有** `standard.split_spike_l` / `standard.split_acid_l` —— 它们再也不分裂。
+    // 玩家实测到的就是这一条（"老大能分裂，分裂出来的大史莱姆不分裂"）。
+    //
+    // 为什么不在内核里按 `DefinitionId` 去查表：镜像里**没有** `Monsters` 表（它是构建元数据，
+    // 不序列化），能查到的只有各遭遇记录里的那份 `StartingStatuses`，而"同一只怪在不同遭遇里
+    // 状态不同"就会变成猜。所以由**内容**在出生点显式写清 `Statuses`，内核只负责应用；
+    // 两边不许漂的判据在 `native/sts_content_check.py`（出生点的 `Statuses` 必须等于该定义的
+    // `Monsters[].StartingStatuses`）。
+    //
+    // 形状与遭遇记录里的 `StartingStatuses` **一模一样**（`{StatusDefinitionId, Stacks}`），
+    // 所以闸门能逐字段比，而不是"id 对了就算对"（第一版串列表把 Metallicize 的 3 层写成了 1 层，
+    // 被 `native/sts_content_check.py` 当场抓到）。
+    let mut status_terms = [0u16; 8];
+    let status_count = node.term_list_field("Statuses", &mut status_terms)?;
+    for index in 0..status_count {
+        let entry = NodeRef::new(
+            ctx.content.ok_or(ExecError::Ir(IrError::Missing("Content")))?,
+            status_terms[index],
+        );
+        // 与 `build_session_at` 同一条宽严：内容写 `StatusDefinitionId`，但两种拼法都收
+        // （`content.rs` 的注释曾经写错过一次，见 §175.2）。
+        let text = entry
+            .str_field("StatusDefinitionId")?
+            .or(entry.str_field("Status")?);
+        let Some(text) = text else {
+            return Err(ExecError::Ir(IrError::Missing("StatusDefinitionId")));
+        };
+        let definition = StatusDefinitionId::new(text)?;
+        let stacks = entry.int_field("Stacks")?.unwrap_or(1);
+        ctx.state.enqueue_effect_with_owner(
+            EffectRequest::ApplyStatus {
+                target: Some(id),
+                definition,
+                stacks,
+                duration: entry.int_field("DurationTurns")?.unwrap_or(0),
+                charges: entry.int_field("Charges")?.unwrap_or(0),
+                // 与开战时的起始状态同一条规矩：来源就是**它自己**（不是召唤者）。
+                source: Some(id),
+                source_card: None,
+            },
+            Some(frame),
+        )?;
+        stats.effects = stats.effects.saturating_add(1);
+    }
+
     stats.effects = stats.effects.saturating_add(1);
     resume_later(ctx.state, frame, slot)
 }
