@@ -218,6 +218,14 @@ export class RunStore {
    * 所以回放之后一律拒绝导出脚本，并在提示里说清"用存档留档"。
    */
   private replayed = false;
+  /**
+   * 最近一次「导出被拒」的**真实原因**（`null` = 上一次导出成功）。
+   *
+   * 为什么需要它：设置面板以前把 `null` 一律写成「战斗中不能导出」，而 §416 之后战斗中
+   * **能**导 —— 那句话从那时起就是错的（实测：干净局进战斗导出 166 B、回放 4 步 code 0）。
+   * 拒绝只有三种（没有局 / 回放之后 journal 为空 / 脚本缓冲不够），界面必须照实说，不能猜。
+   */
+  private exportRefusal: string | null = null;
   private chestBaseline: { gold: number; relicCount: number; relics: string[] } | null = null;
   /** 见 `RunState.lastLoot`。 */
   private lastLoot: RunState["lastLoot"] = null;
@@ -863,11 +871,11 @@ export class RunStore {
   }
 
   // ── 回放（`rd_run_script_*` / `rd_run_replay_*`）───────────────────────────
-  /**
-   * 导出回放脚本；`null` = 内核拒绝（战斗中 / 没有局 / 哈希缓冲不够）。
-   *
-   * 与存档**不同**：存档描述"现在这一局"，脚本描述"这一局是怎么走到现在的"（每步都带指纹）。
-   */
+  /** 最近一次导出被拒的原因（`null` = 上一次导出成功）。界面照它显示，不再猜。 */
+  exportRefusalReason(): string | null {
+    return this.exportRefusal;
+  }
+
   /**
    * 导出回放脚本（§416 起**战斗中也能导**）。
    *
@@ -876,16 +884,20 @@ export class RunStore {
    */
   exportReplay(): string | null {
     if (this.replayed) {
-      this.note("回放之后这一局没有脚本（回放期间内核不记账）—— 要留档请用「导出这一局」", "warn");
+      this.exportRefusal =
+        "回放之后这一局没有脚本（回放期间内核不记账）—— 要留档请用「导出这一局」";
+      this.note(this.exportRefusal, "warn");
       this.refresh();
       return null;
     }
     const len = this.host.scriptFill();
     if (len <= 0) {
-      this.note(`导出回放失败：${this.host.lastError() || `code ${len}`}`, "warn");
+      this.exportRefusal = this.host.lastError() || `内核拒绝（code ${len}）`;
+      this.note(`导出回放失败：${this.exportRefusal}`, "warn");
       this.refresh();
       return null;
     }
+    this.exportRefusal = null;
     const text = this.host.readScript(len);
     this.note(`导出回放：${len} 字节`, "good");
     this.refresh();
@@ -934,10 +946,12 @@ export class RunStore {
   exportArchive(): string | null {
     const len = this.host.archiveFill();
     if (len <= 0) {
-      this.note(`导出失败：${this.host.lastError() || `code ${len}`}`, "warn");
+      this.exportRefusal = this.host.lastError() || `内核拒绝（code ${len}）`;
+      this.note(`导出失败：${this.exportRefusal}`, "warn");
       this.refresh();
       return null;
     }
+    this.exportRefusal = null;
     const text = this.host.readArchive(len);
     this.note(`导出档案：${len} 字节`, "good");
     this.refresh();

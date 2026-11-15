@@ -21,12 +21,17 @@ export interface SettingsOverlayProps {
   /** 动效偏好：`"on"` / `"off"` / `"auto"`（跟随系统）。 */
   readonly motion: "on" | "off" | "auto";
   readonly onMotionChange: (value: "on" | "off" | "auto") => void;
-  /** 导出当前这一局（内核写的档案文本）；`null` = 拒绝（战斗中/没有局）。 */
-  readonly onExport: () => string | null;
+  /**
+   * 导出当前这一局（内核写的档案文本）。
+   *
+   * §417：`reason` 是内核给的**真实**拒绝原因（`text === null` 时非空）。界面照它显示，
+   * 不再把 null 一律猜成「战斗中不能导出」—— §416 之后战斗中**能**导，那句猜是假的。
+   */
+  readonly onExport: () => { text: string | null; reason: string | null };
   /** 从档案文本回档；返回内核的返回码与人话原因。 */
   readonly onImport: (text: string) => { code: number; message: string };
-  /** 导出回放脚本（内核写）；`null` = 拒绝（战斗中/没有局）。 */
-  readonly onExportReplay: () => string | null;
+  /** 导出回放脚本（内核写）；`text === null` 时 `reason` 说明真实原因。 */
+  readonly onExportReplay: () => { text: string | null; reason: string | null };
   /** 导入回放脚本并**逐步对拍**。 */
   readonly onImportReplay: (text: string) => { code: number; checked: number; diverged: number; message: string };
 }
@@ -130,18 +135,50 @@ export function SettingsOverlay({
           <p className="muted">{state.potions.join("、") || "无"}</p>
         </section>
 
+        {/*
+          §417：存档与回放是**两件事**，界面必须当场说清（玩家问过「这两个有什么区别」）。
+          这里只解释一次，下面两节各自只留一句定位 —— 两处讲同一件事必然漂。
+        */}
+        <section className="settings-section" data-settings-which>
+          <h4>该用哪个</h4>
+          <ul className="settings-which">
+            <li>
+              <b>存档 = 现在在哪</b>（状态快照）：牌组、遗物、血量、金币、地图、随机数位置。
+              恢复是<b>一步写回、不重算</b> —— 快，但发现不了内核 bug。
+            </li>
+            <li>
+              <b>回放 = 怎么走到这的</b>（动作日志）：每一步动作 + 指纹。导入时内核
+              <b>逐步重演并对拍</b>，分叉会报在第几步 —— 这是复现问题的材料。
+            </li>
+            <li>
+              <b>想继续玩 / 备份</b> → 导出这一局；<b>想复现问题</b> → 导出回放。
+            </li>
+            <li className="muted">
+              两者都不含界面状态（悬停、展开、设置项），也不含内容本身 ——
+              只带内容指纹，内容版本不同会被直接拒绝。
+            </li>
+          </ul>
+        </section>
+
         {/* 存档 / 回档（第十五轮 Review §6）：默认入口切到新 UI 之后，这一条从"可以没有"
             变成"必须有"——否则玩家刷新一下就丢局。 */}
         <section className="settings-section" data-settings-archive>
-          <h4>存档</h4>
+          <h4>
+            存档 <span className="settings-tag">状态快照</span>
+          </h4>
+          <p className="muted">
+            恢复是直接写回，不重演历史。<b>战斗中不能存</b>：档案里没有战斗局面，回档会让敌人满血。
+          </p>
           <div className="settings-archive-actions">
             <button
               type="button"
               data-archive-export
               onClick={() => {
-                const text = onExport();
+                const { text, reason } = onExport();
                 setArchive(text ?? "");
-                setResult(text === null ? "导出被拒绝（战斗中不能存档）" : `已导出 ${text.length} 字节`);
+                setResult(
+                  text === null ? (reason ?? "导出被拒绝（内核没给原因）") : `已导出 ${text.length} 字节`,
+                );
               }}
             >
               导出这一局
@@ -197,16 +234,23 @@ export function SettingsOverlay({
           所以"分叉在第几步"是可说的，不是"看起来不一样"。
         */}
         <section className="settings-section" data-settings-replay>
-          <h4>回放</h4>
+          <h4>
+            回放 <span className="settings-tag">动作日志</span>
+          </h4>
+          <p className="muted">
+            脚本自带 seed / 进阶 / 内容指纹，导入<b>不需要先开一局</b>；内容版本不同会被直接拒绝。
+            <b>战斗中也能导</b>：战斗内每一步（出哪张牌、打谁、结束回合）都在日志里。
+          </p>
           <div className="settings-archive-actions">
             <button
               type="button"
               data-replay-export
               onClick={async () => {
-                const text = onExportReplay();
+                const { text, reason } = onExportReplay();
                 setReplayOut(text ?? "");
                 if (text === null) {
-                  setReplayResult("导出被拒绝（战斗中不能导出：一场战斗只有结果进脚本）");
+                  // §417：以前这里写死「战斗中不能导出」——§416 起那是假的（战斗中能导）。
+                  setReplayResult(reason ?? "导出被拒绝（内核没给原因）");
                   return;
                 }
                 // "导出（至剪贴板）"：先尝试写剪贴板，失败也把文本留在下面的框里。
@@ -252,7 +296,7 @@ export function SettingsOverlay({
             data-replay-in
             rows={4}
             value={replayIn}
-            placeholder="把回放脚本粘到这里，再点「导入回放」——内核会**逐步对拍**"
+            placeholder="把回放脚本粘到这里，再点「导入回放」——内核会逐步重演并对拍"
             onChange={(event) => setReplayIn(event.target.value)}
           />
           <div className="settings-archive-actions">
@@ -273,9 +317,6 @@ export function SettingsOverlay({
               </span>
             )}
           </div>
-          <p className="muted">
-            脚本自带 seed / 进阶 / 内容指纹，所以导入**不需要先开一局**；内容版本不同会被直接拒绝。
-          </p>
           {/*
             §416：战斗内的每一步现在也进脚本（`play` / `end_turn` + 战斗哈希），所以
             **战斗中也能导出**——这是复现战斗内 bug 的唯一材料。但**导入**会从开局重跑，
@@ -283,8 +324,8 @@ export function SettingsOverlay({
           */}
           {inFight && (
             <p className="muted" data-replay-midfight>
-              ⚠️ 现在在战斗中：**导出**回放可以（里面含战斗内每一步，正好用来复现战斗内的 bug）；
-              但**导入**会从开局重跑，当前这一场会丢掉。
+              ⚠️ 现在在战斗中：<b>导出</b>回放可以，而且正好用来复现战斗内的 bug；
+              但<b>导入</b>会从开局重跑，当前这一场会丢掉（战斗中也不能存档）。
             </p>
           )}
         </section>

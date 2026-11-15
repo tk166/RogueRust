@@ -1511,6 +1511,30 @@ button.primary:disabled {
   overscroll-behavior: contain;
 }
 
+/* 设置里「存档 vs 回放」的定位标签（§417）：玩家问过这两个接口的区别，界面要当场说清。 */
+.settings-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+/* 「该用哪个」：四行清单，靠间距而不是边框区分（面板里已经全是边框）。 */
+.settings-which {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 /* 存档 / 回档（第十五轮 Review §6）：默认入口切到新 UI 之后这一块是必需品 */
 .settings-archive-actions {
   display: flex;

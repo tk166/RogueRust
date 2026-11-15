@@ -616,9 +616,9 @@ export function RunApp() {
           state={state}
           motion={motion}
           onClose={() => setShowSettings(false)}
-          onExport={() => store.exportArchive()}
+          onExport={() => ({ text: store.exportArchive(), reason: store.exportRefusalReason() })}
           onImport={(text) => store.importArchive(text)}
-          onExportReplay={() => store.exportReplay()}
+          onExportReplay={() => ({ text: store.exportReplay(), reason: store.exportRefusalReason() })}
           onImportReplay={(text) => store.importReplay(text)}
           onMotionChange={(value) => {
             setMotion(value);

@@ -79,6 +79,21 @@ check(beforeExport.includes('"floor":1'), "导出前站在第 1 层", beforeExpo
 await click("[data-settings-open]");
 await sleep(120);
 check(await ev(`Boolean(document.querySelector("[data-settings-archive]"))`), "设置面板里有存档区");
+// §417：存档与回放的区别必须**在界面上**说清（玩家问过"这两个有什么区别"）。
+const whichText = await ev(`((document.querySelector("[data-settings-which]") || {}).innerText || "")`);
+check(whichText.includes("现在在哪"), "面板里说清「存档 = 现在在哪」", whichText.slice(0, 40));
+check(whichText.includes("怎么走到这的"), "面板里说清「回放 = 怎么走到这的」", whichText.slice(0, 40));
+check(
+  whichText.includes("不含") || whichText.includes("内容指纹"),
+  "面板里说清两者都不含什么（界面状态 / 内容本身）",
+  whichText.slice(-40),
+);
+check(
+  await ev(`Boolean(document.querySelector("[data-settings-archive] .settings-tag"))`),
+  "存档节带「状态快照」标签",
+);
+const tagText = await ev(`((document.querySelector("[data-settings-archive] .settings-tag") || {}).textContent || "").trim()`);
+check(tagText === "状态快照", "标签文案是「状态快照」", tagText);
 await click("[data-archive-export]");
 await sleep(160);
 const archive = await ev(`(document.querySelector("[data-archive-out]") || {}).value ?? ""`);

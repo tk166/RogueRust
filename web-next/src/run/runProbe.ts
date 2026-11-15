@@ -55,6 +55,8 @@ export interface RunProbe {
   assetsUnknown(): string[];
   /** 导出回放脚本（`null` = 内核拒绝）。 */
   exportReplay(): string | null;
+  /** 最近一次导出被拒的**真实**原因（`null` = 上一次导出成功）。§417：界面照它显示。 */
+  exportRefusalReason(): string | null;
   /** 导入回放并逐步对拍。 */
   importReplay(text: string): unknown;
   /** 自动存档：`localStorage` 里那一份的元信息（`null` = 没有/坏）。 */
@@ -226,6 +228,7 @@ export function installRunProbe(store: RunStore): void {
     act: () => store.getState().act,
     assetsUnknown: () => unknownAssets(),
     exportReplay: () => store.exportReplay(),
+    exportRefusalReason: () => store.exportRefusalReason(),
     importReplay(text: string) {
       const outcome = store.importReplay(text);
       return { ...outcome, scene: window.__run!.scene(), run: window.__run!.run() };
