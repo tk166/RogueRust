@@ -164,6 +164,14 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
+/* §422：格挡数值。与 HP 同一条视觉重量（都是"这一下能不能打穿"的依据），
+   但用冷色 —— 与 HP 的红区分开，扫一眼就知道哪个是血量哪个是护甲。 */
+.enemy-label__block {
+  font-size: 11px;
+  color: #8fd0ff;
+  font-variant-numeric: tabular-nums;
+}
+
 .enemy-label__intent {
   font-size: 10px;
   color: #9fb3c6;

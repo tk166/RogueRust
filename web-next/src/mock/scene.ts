@@ -26,6 +26,11 @@ export interface MockEnemy {
   readonly name: string;
   hp: number;
   readonly maxHp: number;
+  /**
+   * §422：**格挡**。以前 mock 没有这个字段（视图里写死 0），于是"有格挡就画"这条
+   * 在 mock 那条路上永远造不出局面。`?debug` 的 `setEnemyBlock` 改的就是它。
+   */
+  block: number;
   /** 被指向时的标签（"造成 6 点伤害" 之类），P1 只用于高亮提示。 */
   readonly intent: string;
 }
@@ -68,8 +73,8 @@ export function initialScene(): MockScene {
   return {
     hero: { name: "铁甲战士", hp: 72, maxHp: 80, block: 0, energy: 3, maxEnergy: 3 },
     enemies: [
-      { slot: 0, id: "acid_slime_m", name: "酸液史莱姆", hp: 32, maxHp: 32, intent: "攻击 10" },
-      { slot: 1, id: "jaw_worm", name: "颚虫", hp: 44, maxHp: 44, intent: "攻击 11" },
+      { slot: 0, id: "acid_slime_m", name: "酸液史莱姆", hp: 32, maxHp: 32, block: 0, intent: "攻击 10" },
+      { slot: 1, id: "jaw_worm", name: "颚虫", hp: 44, maxHp: 44, block: 0, intent: "攻击 11" },
     ],
     hand: HAND,
     turn: 1,

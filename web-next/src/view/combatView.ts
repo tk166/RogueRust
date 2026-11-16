@@ -19,6 +19,7 @@ import type { DropOption } from "../input/pointerMachine.js";
 import { liveEnemySlots, type MockScene } from "../mock/scene.js";
 import type { CombatSnapshot } from "../wasm/snapshot.js";
 import { displayName, displayText } from "../i18n/index.js";
+import { RELIC_CARRIER_STATUSES as RELIC_CARRIER_STATUSES_LIST } from "../assets/manifest.js";
 import cardMeta from "./cardMeta.js";
 
 /** 与 `cardMeta.ts` 的 `CardMeta["kind"]` 一致（内容包 `Tags` 的五种）。 */
@@ -157,17 +158,36 @@ function statusLabel(id: string): string {
   return id.replace(/^standard\./, "").replace(/_/g, " ");
 }
 
+/**
+ * §422：**与遗物同名的状态不显示**。
+ *
+ * `standard.akabeko` / `standard.lantern` / `standard.nunchaku` 这类是"遗物载体状态" ——
+ * 它们存在的理由是让遗物的效果有个挂点（§260-§263），而玩家已经在遗物列表里看到了那件遗物，
+ * 状态栏再来一遍是纯噪音（玩家原话："好多与遗物同名的状态可以不显示出来"）。
+ *
+ * 判据是**机械的**：状态 id 同时也是某个遗物 id ⇒ 载体 ⇒ 隐藏。
+ * 不写手写黑名单：那份名单会与内容漂（每加一件遗物就得记得改）。
+ */
+// 生成物里的那张表（`native/build_assets.py`）：状态 id 去掉命名空间后与遗物同名的那批。
+const RELIC_CARRIER_STATUSES: ReadonlySet<string> = new Set(RELIC_CARRIER_STATUSES_LIST);
+
+function isRelicCarrierStatus(id: string): boolean {
+  return RELIC_CARRIER_STATUSES.has(id);
+}
+
 /** 状态实例 → 展示形状。 */
 function viewStatuses(
   names: WasmNames,
   whom: number
 ): readonly ViewStatus[] {
   const raw = names.statuses?.(whom) ?? [];
-  return raw.map((status) => ({
-    id: status.id,
-    name: statusLabel(status.id),
-    stacks: status.stacks,
-  }));
+  return raw
+    .filter((status) => !isRelicCarrierStatus(status.id))
+    .map((status) => ({
+      id: status.id,
+      name: statusLabel(status.id),
+      stacks: status.stacks,
+    }));
 }
 
 /**
@@ -287,7 +307,9 @@ export function viewFromMock(scene: MockScene): CombatView {
       name: enemy.name,
       hp: enemy.hp,
       hpMax: enemy.maxHp,
-      block: 0,
+      // §422：**照抄** mock 的格挡（以前写死 0）。写死意味着"mock 那条路永远看不到格挡"，
+      // 而 mock 正是 P1 手势/渲染回归的夹具 —— 闸门想断言"有格挡就画"就没法造局面了。
+      block: enemy.block,
       alive: enemy.hp > 0,
       intent: enemy.intent,
       statuses: [],

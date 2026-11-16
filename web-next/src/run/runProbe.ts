@@ -508,7 +508,15 @@ export function installRunProbe(store: RunStore): void {
             targeted: meta?.targeting === "singleEnemy",
           };
         }),
-        enemies: snapshot.enemies.map((enemy) => ({ slot: enemy.slot, hp: enemy.hp })),
+        // §422：`block` 也要暴露 —— 闸门要断言"敌人有格挡时界面把它画出来"，
+        // 而以前探针读不到这个数（玩家报的正是"看不到敌人格挡"）。
+        enemies: snapshot.enemies.map((enemy) => ({
+          slot: enemy.slot,
+          hp: enemy.hp,
+          hpMax: enemy.hpMax,
+          block: enemy.block,
+          alive: enemy.alive,
+        })),
         actions: snapshot.actions.map((action) => ({
           index: action.index,
           kind: action.kind,

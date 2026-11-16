@@ -4469,9 +4469,12 @@ def check_statuses(doc):
                         # §195.1: "after losing X HP" is a `DamageTaken` trigger (the event now carries
                         # the amount).
                         # §408：Mode Shift 的 budget 是"**一回合内** 30 点"（wiki），所以每回合
-                        # 开始时重置 —— 少了这条 TurnStarted，budget 一旦被打到 ≤0 就永远 ≤0，
-                        # 规则 80 每回合都选 defensive_mode（一直加尖刺、永不攻击）。
-                        "standard.mode_shift": ["DamageTaken", "TurnStarted"],
+                        # §422：重置在**它自己回合结束**（不是 TurnStarted）——
+                        # `TurnStarted` 只派给当回合的行动者，Guardian 的回合一开始就把预算清零，
+                        # 于是"预算 ≤0"在它选招那一刻永远不成立 ⇒ 退回轮转打出 fierce_bash 32，
+                        # 而预览（英雄回合里算的）显示 defensive_mode —— 显示与执行不一致。
+                        # 放在 TurnEnded 也与 wiki 的"**单回合内**掉 30 血"一致。
+                        "standard.mode_shift": ["DamageTaken", "TurnEnded"],
                         # §195.4: "on death, the stolen card is returned" -- a Downed trigger.
                         "standard.stasis": ["Downed"],
                         # §216: Slow has **no** trigger any more -- the count lives in the kernel's

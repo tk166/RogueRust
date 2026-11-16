@@ -170,6 +170,16 @@ export function TextOverlay({ scene, liftedSlot, hoverCardSlot, detailSlot, moda
           <span className="enemy-label__hp">
             {enemy.hp}/{enemy.hpMax}
           </span>
+          {/*
+            §422：**格挡必须显示**。玩家报"看不到敌人的格挡数值，容易误判"——
+            格挡是"这一下打不打穿"的唯一线索，藏在数据里等于不存在。
+            只在 >0 时出现（0 格挡画一个 0 只是噪音）。
+          */}
+          {enemy.block > 0 && (
+            <span className="enemy-label__block" data-enemy-block={enemy.slot}>
+              {`🛡 ${enemy.block}`}
+            </span>
+          )}
           <span className="enemy-label__intent">{enemy.intent}</span>
           {/*
             §378：状态（力量/易伤/虚弱/束缚…）。玩家报的是"我方和敌人的各种状态看不到"——

@@ -4,11 +4,11 @@
   "magic": "0x46434452",
   "source": {
     "path": "D:\\Vibe\\sts-tui\\tools\\contentc\\packages\\sts\\sts.roguedeck.json",
-    "raw_bytes": 2450952,
-    "content_hash_fnv1a32": "0xC4451A74",
+    "raw_bytes": 2450950,
+    "content_hash_fnv1a32": "0x9CB4B25F",
     "schema_version": 1,
-    "compact_json_bytes": 1041466,
-    "compact_json_without_redundant_children": 1041466
+    "compact_json_bytes": 1041464,
+    "compact_json_without_redundant_children": 1041464
   },
   "totals": {
     "content.sts.rdcf": 190288,
@@ -339,9 +339,9 @@
     }
   },
   "timing_seconds": {
-    "json_load": 0.0349,
-    "derive": 0.0688,
-    "encode": 0.0892,
+    "json_load": 0.0389,
+    "derive": 0.0704,
+    "encode": 0.0907,
     "serialize": 0.0364
   },
   "peak_heap_mib": 16.2

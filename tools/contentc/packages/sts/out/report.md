@@ -8,10 +8,10 @@ come from re-serialising the parsed document with each item removed.
 
 | quantity | bytes | vs raw | vs compact |
 |---|---|---|---|
-| source on disk (pretty-printed JSON) | 2450952 | 1.00x | — |
-| source, compact JSON | 1041466 | 2.4x | 1.00x |
-| source, compact + redundant `Children` removed | 1041466 | 2.4x | 1.00x |
-| source, compact + `Children` + presentation removed | 974110 | 2.5x | 1.07x |
+| source on disk (pretty-printed JSON) | 2450950 | 1.00x | — |
+| source, compact JSON | 1041464 | 2.4x | 1.00x |
+| source, compact + redundant `Children` removed | 1041464 | 2.4x | 1.00x |
+| source, compact + `Children` + presentation removed | 974108 | 2.5x | 1.07x |
 | **RDCF binary, full** | **190288** | **12.9x** | **5.5x** |
 | **RDCF binary, presentation stripped** | **152480** | **16.1x** | **6.8x** |
 
@@ -63,7 +63,7 @@ under *shared*.  So the columns do not add up to the file size, by design.
 | top-level key | items | compact B | exclusive term B | exclusive string B |
 |---|---|---|---|---|
 | `Cards` *(table)* | 295 | 255229 | 7388 | 17568 |
-| `Statuses` *(table)* | 149 | 140908 | 7984 | 12315 |
+| `Statuses` *(table)* | 149 | 140906 | 7984 | 12315 |
 | `EnemyActions` *(table)* | 167 | 339864 | 10500 | 6153 |
 | `Encounters` *(table)* | 64 | 143474 | 4260 | 7 |
 | `Relics` *(table)* | 152 | 16019 | 0 | 2844 |
@@ -81,7 +81,7 @@ under *shared*.  So the columns do not add up to the file size, by design.
 | `Start` | 9 | 387 | 0 | 6 |
 | **shared (reached from >1 group)** | | | **4948** | **9545** |
 
-Column sum 1041247 B = compact 1041466 B minus the 219 B spent on the 17 top-level key
+Column sum 1041245 B = compact 1041464 B minus the 219 B spent on the 17 top-level key
 names, their quotes and the surrounding braces.
 
 `InertKeys` / `Notes` / `UnknownRooms` / `Potions` above are **document keys**: build metadata that is serialised into neither
@@ -150,7 +150,7 @@ Sources of truth for each of those claims:
   * `Events[].situations[].TextKey`, `...Choices[].TextKey`, `Shops[].Offers[].TextKey`
   * the whole `Presentation` object (4 B compact)
 
-  Measured effect: compact 1041466 -> 974110 B; binary 190288 -> 152480 B (saves 37808 B, 19.9%).
+  Measured effect: compact 1041464 -> 974108 B; binary 190288 -> 152480 B (saves 37808 B, 19.9%).
 
 ## 4. Derived tables
 
@@ -180,11 +180,11 @@ contains no raw JSON text at all.
 
 | step | seconds |
 |---|---|
-| `json.loads` of 2.3 MiB source | 0.035 |
-| derive | 0.069 |
-| encode | 0.089 |
+| `json.loads` of 2.3 MiB source | 0.039 |
+| derive | 0.070 |
+| encode | 0.091 |
 | serialize | 0.036 |
-| total, one build | 0.229 |
+| total, one build | 0.236 |
 
 Peak Python heap during the whole run (both builds, tracemalloc): **16.2 MiB**.
 The document is parsed once and never copied; the encoder holds the parsed

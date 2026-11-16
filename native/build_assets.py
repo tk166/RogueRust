@@ -242,6 +242,14 @@ def build():
 
 def render(enemies, badges):
     counts = {'enemies': len(enemies)}
+
+    # §422：**遗物载体状态** = 状态 id 去掉命名空间后与某个遗物 id 相同
+    # （`standard.akabeko` ↔ 遗物 `akabeko`）。机械判据，不靠手写黑名单。
+    carriers = sorted(
+        status_id
+        for status_id in badges["statuses"]
+        if status_id.replace("standard.", "", 1) in badges["relics"]
+    )
     for kind, table in badges.items():
         counts[kind] = len(table)
     lines = [
@@ -278,6 +286,11 @@ def render(enemies, badges):
         '}',
         '',
         'export const ASSET_COUNTS = ' + json.dumps(counts, ensure_ascii=False, sort_keys=True) + ';',
+        '',
+        '// §422：**与遗物同名的状态** —— 它们只是遗物效果的挂点（`standard.akabeko` 之类），',
+        '// 玩家已经在遗物列表里看到了那件遗物，状态栏再来一遍是噪音。界面按这张表过滤；',
+        '// 闸门 `ui-readout-2` 用它断言"这张表非空（否则过滤是空转）且这些 id 一个都没显示"。',
+        'export const RELIC_CARRIER_STATUSES = ' + json.dumps(carriers, ensure_ascii=False) + ' as const;',
         '',
         'export const PALETTES = ' + json.dumps(PALETTES, ensure_ascii=False, indent=1) + ' as const;',
         '',

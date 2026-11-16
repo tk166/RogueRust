@@ -740,6 +740,18 @@ export function CombatScreen(props: CombatScreenProps) {
             }));
           }
         : undefined,
+      // §422：`?debug` 才有 —— 闸门要造"敌人有格挡"的局面来断言界面把它画出来。
+      // 走**视图**而不是内核：这条闸门测的是"画不画"，不是"规则对不对"。
+      debugSetEnemyBlock: window.location.search.includes("debug")
+        ? (slot: number, block: number) => {
+            setScene((current) => ({
+              ...current,
+              enemies: current.enemies.map((enemy) =>
+                enemy.slot === slot ? { ...enemy, block } : enemy
+              ),
+            }));
+          }
+        : undefined,
     });
   }, [store, scene, view, wasm, wasmError, detailSlot, modalOpen, hoverCardSlot, hoveredEnemySlot,
       onDetail, choice, onChoicePick, onChoiceConfirm, onChoiceClear]);

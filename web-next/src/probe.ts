@@ -40,6 +40,8 @@ export interface ProbeOptions {
   setModal: (open: boolean) => void;
   /** 只在 `?debug` 下存在：闸门需要造出"只剩一个敌人"的局面。 */
   debugSetEnemyHp?: (slot: number, hp: number) => void;
+  /** §422：造"敌人有格挡"的局面（只在 `?debug`）。 */
+  debugSetEnemyBlock?: (slot: number, block: number) => void;
   /** Beat 演出导演的状态（plan P5：闸门断言"播放动画不改变最终状态"）。 */
   beats?: () => unknown;
   /** P6：视口 / DPR / 画布后备像素 / 上下文状态（闸门 39/40 的度量来源）。 */
@@ -132,6 +134,8 @@ export interface Probe {
   /** ⚠️ **只在 `?debug` 下存在**：造局面（与旧页面 `?debug` 暴露 `givePotion` 同一纪律）。 */
   debug?: {
     setEnemyHp: (slot: number, hp: number) => void;
+    /** §422：造"敌人有格挡"的局面（只在 `?debug`）。 */
+    setEnemyBlock: (slot: number, block: number) => void;
   };
 }
 
@@ -294,7 +298,11 @@ export function installProbe(options: ProbeOptions): void {
   };
   if (options.debugSetEnemyHp) {
     const setEnemyHp = options.debugSetEnemyHp;
-    probe.debug = { setEnemyHp: (slot, hp) => setEnemyHp(slot, hp) };
+    const setEnemyBlock = options.debugSetEnemyBlock;
+    probe.debug = {
+      setEnemyHp: (slot, hp) => setEnemyHp(slot, hp),
+      setEnemyBlock: (slot, block) => setEnemyBlock?.(slot, block),
+    };
   }
   (window as unknown as { __p1: Probe }).__p1 = probe;
 }
