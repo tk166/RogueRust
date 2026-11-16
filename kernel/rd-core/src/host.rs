@@ -5598,8 +5598,9 @@ mod tests {
     /// 写在这里是为了让"链在哪一级断"这件事在测试里是**具体**的。
     fn expected_spawn_statuses(form: &str) -> Vec<&'static str> {
         match form {
-            "spike_slime_m" => vec!["standard.metallicize", "standard.split_spike_m"],
-            "acid_slime_m" => vec!["standard.spore_cloud", "standard.split_acid_m"],
+            // §421：(M) 只带它自己的降级 power，**没有** split。
+            "spike_slime_m" => vec!["standard.metallicize"],
+            "acid_slime_m" => vec!["standard.spore_cloud"],
             // 小史莱姆是链的末端：它不带任何状态（再分裂就没有下一级了）。
             _ => Vec::new(),
         }
@@ -5615,13 +5616,12 @@ mod tests {
         let content = parse(&blob);
         let mut host = Host::new(&content);
 
-        // §418：**整条链**，不是只有第一级。玩家报的是"分裂出来的大史莱姆不分裂"，
-        // 而"大 → 中"能分裂、"中 → 小"不能，长得一模一样 —— 只测第一级永远发现不了。
+        // §421：**只有 (L) 分裂**。wiki（`Slimes`）：Spike Slime (M) 是
+        // "Identical to Spike Slime (L) but it **cannot Split**."；Small 也不分裂。
+        // §418 曾按"L→M→S 三级链"实现（多给了 M 两级），玩家一眼就看出来了。
         for (status_id, form) in [
             ("standard.split_spike_l", "spike_slime_m"),
             ("standard.split_acid_l", "acid_slime_m"),
-            ("standard.split_spike_m", "spike_slime_s"),
-            ("standard.split_acid_m", "acid_slime_s"),
         ] {
             let mut state = arena();
             // `enemy_b` 在 arena() 里是 30 点血；15 就是它的一半。
@@ -5710,7 +5710,44 @@ mod tests {
                         "{form} must be born with {wanted}: {carried:?}"
                     );
                 }
+                // §421 负控：**(M) 身上不许有 split 状态** —— 有的话它就会继续分裂，
+                // 而那正是 §418 的错误。
+                assert!(
+                    !carried.iter().any(|s| s.contains("split")),
+                    "{form} must not carry a split status (wiki: (M) cannot Split): {carried:?}"
+                );
             }
+
+            // §421：把分裂出来的 (M) 打到半血 —— 敌人数**不许**变（(M) 不分裂）。
+            let medium = state
+                .combatants()
+                .iter()
+                .find(|c| c.definition_id.as_str() == form)
+                .map(|c| c.id)
+                .expect("a medium slime");
+            let count_before = state
+                .combatants()
+                .iter()
+                .filter(|c| c.lifecycle_state == crate::state::CombatantLifecycleState::Alive)
+                .count();
+            let half_medium = state.combatant(&medium).expect("M").health_max / 2;
+            state.combatant_mut(&medium).expect("M").health_current = half_medium + 1;
+            {
+                let mut ctx =
+                    crate::exec::ExecContext::new(&mut state, Some(cid("hero")), None, None, 64)
+                        .with_content(&content);
+                crate::exec::resolve_damage(&mut ctx, &medium, 1, false).expect("hit the M");
+            }
+            host.try_resolve_pending_queues(&mut state).expect("triggers");
+            assert_eq!(
+                state
+                    .combatants()
+                    .iter()
+                    .filter(|c| c.lifecycle_state == crate::state::CombatantLifecycleState::Alive)
+                    .count(),
+                count_before,
+                "{form}: (M) must NOT split at half HP (wiki: cannot Split)"
+            );
         }
     }
 

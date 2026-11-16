@@ -1,6 +1,6 @@
 {
  "note": "复制自 web/rd_wasm.wasm（唯一构建产物）。装载时比对 sha256；不一致就拒绝启动。",
  "source": "web/rd_wasm.wasm",
- "bytes": 1380987,
- "sha256": "80cf758845e02e60cfb925d3558425b7d30872d2019f45ccc2e5b2076518dc84"
+ "bytes": 1380627,
+ "sha256": "c1e4f13d861d2faec8814fb9c18dc7539e47961f4d9aec67934fa530d6412e60"
 }

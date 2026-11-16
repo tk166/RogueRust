@@ -999,12 +999,6 @@
                             "value": "standard.spore_cloud"
                           },
                           "Stacks": 1
-                        },
-                        {
-                          "StatusDefinitionId": {
-                            "value": "standard.split_acid_m"
-                          },
-                          "Stacks": 1
                         }
                       ]
                     }
@@ -1030,12 +1024,6 @@
                         {
                           "StatusDefinitionId": {
                             "value": "standard.spore_cloud"
-                          },
-                          "Stacks": 1
-                        },
-                        {
-                          "StatusDefinitionId": {
-                            "value": "standard.split_acid_m"
                           },
                           "Stacks": 1
                         }
@@ -8588,12 +8576,6 @@
                                 "value": "standard.metallicize"
                               },
                               "Stacks": 3
-                            },
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.split_spike_m"
-                              },
-                              "Stacks": 1
                             }
                           ]
                         }
@@ -8627,12 +8609,6 @@
                                 "value": "standard.metallicize"
                               },
                               "Stacks": 3
-                            },
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.split_spike_m"
-                              },
-                              "Stacks": 1
                             }
                           ]
                         }
@@ -8759,12 +8735,6 @@
                                 "value": "standard.spore_cloud"
                               },
                               "Stacks": 1
-                            },
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.split_acid_m"
-                              },
-                              "Stacks": 1
                             }
                           ]
                         }
@@ -8796,12 +8766,6 @@
                             {
                               "StatusDefinitionId": {
                                 "value": "standard.spore_cloud"
-                              },
-                              "Stacks": 1
-                            },
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.split_acid_m"
                               },
                               "Stacks": 1
                             }
@@ -10589,310 +10553,6 @@
         }
       ],
       "Triggers": null
-    },
-    {
-      "Id": "standard.split_spike_m",
-      "PackageId": "sts",
-      "NameKey": "Split",
-      "DescriptionKey": "When its HP is at or below 50%, it splits into 2 smaller Slimes with its current HP.",
-      "Polarity": "Buff",
-      "UsesStacks": false,
-      "UsesDuration": false,
-      "UsesCharges": false,
-      "StackingBehavior": "MergeWithExistingInstance",
-      "Tags": [
-        "buff"
-      ],
-      "PassiveModifiers": [],
-      "Triggers": [
-        {
-          "Event": "DamageTaken",
-          "Program": {
-            "Id": {
-              "Value": "(unnamed)"
-            },
-            "Root": {
-              "kind": "node.conditional",
-              "value": {
-                "Condition": {
-                  "kind": "compare",
-                  "value": {
-                    "Op": "LessOrEqual",
-                    "Left": {
-                      "kind": "multiply",
-                      "value": {
-                        "Left": {
-                          "kind": "currentHealth",
-                          "value": {
-                            "Selector": {
-                              "kind": "sel.source",
-                              "value": {
-                                "Cardinality": "ZeroOrOne",
-                                "RequiredContextCapabilities": "Source"
-                              }
-                            }
-                          }
-                        },
-                        "Right": {
-                          "kind": "const",
-                          "value": {
-                            "Value": 2
-                          }
-                        }
-                      }
-                    },
-                    "Right": {
-                      "kind": "maxHealth",
-                      "value": {
-                        "Selector": {
-                          "kind": "sel.source",
-                          "value": {
-                            "Cardinality": "ZeroOrOne",
-                            "RequiredContextCapabilities": "Source"
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "Then": {
-                  "kind": "node.sequence",
-                  "value": {
-                    "Children": [
-                      {
-                        "kind": "node.createCombatant",
-                        "value": {
-                          "DefinitionId": "spike_slime_s",
-                          "TeamId": "enemy",
-                          "Health": {
-                            "kind": "currentHealth",
-                            "value": {
-                              "Selector": {
-                                "kind": "sel.source",
-                                "value": {
-                                  "Cardinality": "ZeroOrOne",
-                                  "RequiredContextCapabilities": "Source"
-                                }
-                              }
-                            }
-                          },
-                          "MaxHealth": {
-                            "kind": "const",
-                            "value": {
-                              "Value": 10
-                            }
-                          },
-                          "Statuses": [
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.thorns"
-                              },
-                              "Stacks": 3
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "kind": "node.createCombatant",
-                        "value": {
-                          "DefinitionId": "spike_slime_s",
-                          "TeamId": "enemy",
-                          "Health": {
-                            "kind": "currentHealth",
-                            "value": {
-                              "Selector": {
-                                "kind": "sel.source",
-                                "value": {
-                                  "Cardinality": "ZeroOrOne",
-                                  "RequiredContextCapabilities": "Source"
-                                }
-                              }
-                            }
-                          },
-                          "MaxHealth": {
-                            "kind": "const",
-                            "value": {
-                              "Value": 10
-                            }
-                          },
-                          "Statuses": [
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.thorns"
-                              },
-                              "Stacks": 3
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "kind": "node.destroyCombatant",
-                        "value": {
-                          "TargetSelector": {
-                            "kind": "sel.sourceIncludingDowned",
-                            "value": {
-                              "Cardinality": "ZeroOrOne",
-                              "RequiredContextCapabilities": "Source"
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "Else": null
-              }
-            },
-            "MaxNodeDepth": 64,
-            "MaxProgramSteps": 1024
-          }
-        }
-      ]
-    },
-    {
-      "Id": "standard.split_acid_m",
-      "PackageId": "sts",
-      "NameKey": "Split",
-      "DescriptionKey": "When its HP is at or below 50%, it splits into 2 smaller Slimes with its current HP.",
-      "Polarity": "Buff",
-      "UsesStacks": false,
-      "UsesDuration": false,
-      "UsesCharges": false,
-      "StackingBehavior": "MergeWithExistingInstance",
-      "Tags": [
-        "buff"
-      ],
-      "PassiveModifiers": [],
-      "Triggers": [
-        {
-          "Event": "DamageTaken",
-          "Program": {
-            "Id": {
-              "Value": "(unnamed)"
-            },
-            "Root": {
-              "kind": "node.conditional",
-              "value": {
-                "Condition": {
-                  "kind": "compare",
-                  "value": {
-                    "Op": "LessOrEqual",
-                    "Left": {
-                      "kind": "multiply",
-                      "value": {
-                        "Left": {
-                          "kind": "currentHealth",
-                          "value": {
-                            "Selector": {
-                              "kind": "sel.source",
-                              "value": {
-                                "Cardinality": "ZeroOrOne",
-                                "RequiredContextCapabilities": "Source"
-                              }
-                            }
-                          }
-                        },
-                        "Right": {
-                          "kind": "const",
-                          "value": {
-                            "Value": 2
-                          }
-                        }
-                      }
-                    },
-                    "Right": {
-                      "kind": "maxHealth",
-                      "value": {
-                        "Selector": {
-                          "kind": "sel.source",
-                          "value": {
-                            "Cardinality": "ZeroOrOne",
-                            "RequiredContextCapabilities": "Source"
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "Then": {
-                  "kind": "node.sequence",
-                  "value": {
-                    "Children": [
-                      {
-                        "kind": "node.createCombatant",
-                        "value": {
-                          "DefinitionId": "acid_slime_s",
-                          "TeamId": "enemy",
-                          "Health": {
-                            "kind": "currentHealth",
-                            "value": {
-                              "Selector": {
-                                "kind": "sel.source",
-                                "value": {
-                                  "Cardinality": "ZeroOrOne",
-                                  "RequiredContextCapabilities": "Source"
-                                }
-                              }
-                            }
-                          },
-                          "MaxHealth": {
-                            "kind": "const",
-                            "value": {
-                              "Value": 8
-                            }
-                          },
-                          "Statuses": []
-                        }
-                      },
-                      {
-                        "kind": "node.createCombatant",
-                        "value": {
-                          "DefinitionId": "acid_slime_s",
-                          "TeamId": "enemy",
-                          "Health": {
-                            "kind": "currentHealth",
-                            "value": {
-                              "Selector": {
-                                "kind": "sel.source",
-                                "value": {
-                                  "Cardinality": "ZeroOrOne",
-                                  "RequiredContextCapabilities": "Source"
-                                }
-                              }
-                            }
-                          },
-                          "MaxHealth": {
-                            "kind": "const",
-                            "value": {
-                              "Value": 8
-                            }
-                          },
-                          "Statuses": []
-                        }
-                      },
-                      {
-                        "kind": "node.destroyCombatant",
-                        "value": {
-                          "TargetSelector": {
-                            "kind": "sel.sourceIncludingDowned",
-                            "value": {
-                              "Cardinality": "ZeroOrOne",
-                              "RequiredContextCapabilities": "Source"
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "Else": null
-              }
-            },
-            "MaxNodeDepth": 64,
-            "MaxProgramSteps": 1024
-          }
-        }
-      ]
     }
   ],
   "Cards": [
@@ -58356,12 +58016,6 @@
                 "value": "standard.spore_cloud"
               },
               "Stacks": 1
-            },
-            {
-              "StatusDefinitionId": {
-                "value": "standard.split_acid_m"
-              },
-              "Stacks": 1
             }
           ],
           "Position": null,
@@ -66069,12 +65723,6 @@
                     "value": "standard.spore_cloud"
                   },
                   "Stacks": 1
-                },
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.split_acid_m"
-                  },
-                  "Stacks": 1
                 }
               ],
               "IntentRules": [],
@@ -66107,12 +65755,6 @@
                     "value": "standard.metallicize"
                   },
                   "Stacks": 3
-                },
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.split_spike_m"
-                  },
-                  "Stacks": 1
                 }
               ],
               "IntentRules": [],
@@ -67083,12 +66725,6 @@
                     "value": "standard.spore_cloud"
                   },
                   "Stacks": 1
-                },
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.split_acid_m"
-                  },
-                  "Stacks": 1
                 }
               ],
               "IntentRules": [],
@@ -67121,12 +66757,6 @@
                     "value": "standard.metallicize"
                   },
                   "Stacks": 3
-                },
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.split_spike_m"
-                  },
-                  "Stacks": 1
                 }
               ],
               "IntentRules": [],
@@ -73332,12 +72962,6 @@
             "value": "standard.spore_cloud"
           },
           "Stacks": 1
-        },
-        {
-          "StatusDefinitionId": {
-            "value": "standard.split_acid_m"
-          },
-          "Stacks": 1
         }
       ],
       "IntentRules": [],
@@ -73367,12 +72991,6 @@
             "value": "standard.metallicize"
           },
           "Stacks": 3
-        },
-        {
-          "StatusDefinitionId": {
-            "value": "standard.split_spike_m"
-          },
-          "Stacks": 1
         }
       ],
       "IntentRules": [],

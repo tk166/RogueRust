@@ -5040,7 +5040,7 @@ mod tests {
         assert!(spike, "1 Spike Slime (L) must be on the field after its turn");
     }
 
-    /// §418：**真实战斗里的整条链**：Boss → 2×L → 2×M → 2×S。
+    /// §421：**真实战斗里的链只到 (M) 为止**：Boss → 2×L → 4×M，然后停。
     ///
     /// 玩家的原话：「史莱姆老大能够分裂，但是分裂出来的大史莱姆不分裂」。修完之后这条从
     /// `enc_slime_boss` 真开一局，用**真实伤害**（`resolve_damage` + 宿主的触发器队列）把每一级
@@ -5050,7 +5050,7 @@ mod tests {
     /// 而 bug 正好在那一环（`node.createCombatant` 造裸战斗员）。两条测试合起来才闭环：
     /// 这条管"战斗中真的会发生"，那条管"每一级的孩子带什么"。
     #[test]
-    fn the_whole_slime_chain_runs_in_a_real_fight() {
+    fn the_slime_chain_stops_at_medium_in_a_real_fight() {
         static DECK: [DeckEntry<'static>; 1] = [DeckEntry { card: "strike", count: 10 }];
         let mut session = build_session_at(7, "enc_slime_boss", 200, Some(&DECK), 0, 0)
             .expect("the slime boss builds");
@@ -5146,9 +5146,10 @@ mod tests {
             .collect();
         assert_eq!(mediums.len(), 2, "the L splits into two M: {after_l:?}");
         for (_, current, max, statuses) in mediums {
+            // §421：wiki 明写 (M) "cannot Split" —— 它出生时**不许**带 split 状态。
             assert!(
-                statuses.iter().any(|s| s == "standard.split_acid_m"),
-                "an M must be born with its own split: {statuses:?}"
+                !statuses.iter().any(|s| s.contains("split")),
+                "an M must NOT be born with a split status (wiki: cannot Split): {statuses:?}"
             );
             // L 的上限是 65 ⇒ 半血是 32 ⇒ 孩子带着 32 出场，上限是 M 的 28。
             // **当前血可以超过上限**（StS 的分裂就是这样，`hpMax` 从此不再等于当前血）。
@@ -5156,7 +5157,7 @@ mod tests {
             assert_eq!(*current, 32, "the M inherits the L's current HP");
         }
 
-        // ── 第三级：一只 M 被打到半血 → 两只 S（链的末端） ────────────────────
+        // ── 链到此为止：把 (M) 打到半血，**不许**再分裂 ──────────────────────
         let acid_m = session
             .state
             .combatants()
@@ -5164,21 +5165,22 @@ mod tests {
             .find(|c| c.definition_id.as_str() == "acid_slime_m")
             .map(|c| c.id)
             .expect("an acid M");
+        let before = roster(&session).len();
         halve(&mut session, &mut host, &hero, &acid_m);
         let after_m = roster(&session);
-        let smalls: Vec<&(String, i32, i32, Vec<String>)> = after_m
-            .iter()
-            .filter(|(definition, _, _, _)| definition == "acid_slime_s")
-            .collect();
-        assert_eq!(smalls.len(), 2, "the M splits into two S: {after_m:?}");
-        for (_, current, max, statuses) in smalls {
-            assert!(
-                statuses.is_empty(),
-                "the S slime is the end of the chain (no split): {statuses:?}"
-            );
-            assert_eq!(*max, 8, "the S's max comes from its definition");
-            assert_eq!(*current, 14, "the S inherits the M's current HP");
-        }
+        assert_eq!(
+            after_m.len(),
+            before,
+            "the M must NOT split at half HP (wiki: cannot Split): {after_m:?}"
+        );
+        assert!(
+            after_m.iter().any(|(definition, _, _, _)| definition == "acid_slime_m"),
+            "the M is still there (not replaced by small slimes): {after_m:?}"
+        );
+        assert!(
+            !after_m.iter().any(|(definition, _, _, _)| definition == "acid_slime_s"),
+            "no small slime may appear from a medium one: {after_m:?}"
+        );
     }
 
     /// §418：Boss 分裂出来的两只 L **带着自己的 split 状态**（玩家报的那一条）。

@@ -3,19 +3,19 @@
   "description": "Slay the Spire Act 1 (Ironclad) -- the zero-new-ability (tier A) subset: 10 enemies, 3 weak encounters, the 10-card starting deck, 5 statuses.  No elite, no boss, no relic, map, events and potions (\u00a7133 / \u00a7143).  Every number is from docs/spec/sts-act1-inventory.md and is re-checked by native/sts_content_check.py (inv numbers, per-key round trip of both images, cross references, and the event vocabulary with its payloads).  Deliberately NOT pinned in expected_sha.txt: this package is meant to grow every milestone, so the gate is the inv contract, not a byte freeze.  Nothing here is kernel-verified yet (no fight has been driven from it).",
   "src": {
     "path": "tools/contentc/packages/sts/sts.roguedeck.json",
-    "bytes": 2464513,
-    "sha256": "683cc9587d9d0166873cd5ae4838d197b9bc7b2065afca18b47416505061c387"
+    "bytes": 2450952,
+    "sha256": "b5ecef76f555f95bf9de0b9fc8723ad7ccb54df4935103b944f9a56729c777ba"
   },
   "images": {
     "full": {
       "file": "content.sts.rdcf",
-      "bytes": 190644,
-      "sha256": "9aac6a8d18eebbc983d5332c73402a059a9975fd06def1d674e6275c9c1f9431"
+      "bytes": 190288,
+      "sha256": "7cb00d80d7cc29710b8339b0a85234415d284d968fe252c2b984c5e76925f096"
     },
     "core": {
       "file": "content.sts.core.rdcf",
-      "bytes": 152836,
-      "sha256": "79292669ff8de293f22fb54d5f5fe6505fb0d16102656f7bf87116fd74423705"
+      "bytes": 152480,
+      "sha256": "a517d08e68e51f89631dacc404c8f779b9dee96a4743cf7be7b766dfc8215a9e"
     }
   },
   "compiler": {
