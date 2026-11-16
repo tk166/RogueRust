@@ -5188,6 +5188,8 @@ mod tests {
         );
     }
 
+
+
     /// §422：Guardian 的 Mode Shift 相位（见 `docs/port-plan.md` §422）。
     #[test]
     fn the_guardian_shifts_mode_on_its_turn_not_through_the_old_intent() {

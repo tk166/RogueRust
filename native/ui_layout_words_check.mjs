@@ -125,6 +125,28 @@ try {
     "内容里**每一条**状态都有中文名（穷尽 150 条）",
     missingStatus.length === 0 ? `${statusKeys.size} 条` : JSON.stringify(missingStatus.slice(0, 6))
   );
+  // ── §423：**遗物**也要穷尽（玩家报的"molten_egg 没有说明"）─────────────────
+  //
+  // 与状态同一形状：`zh.ts` 的 relics 段必须覆盖内容里的每一件遗物，而且**都要有 text**。
+  // 14 件遗物在 §423 之前一条都没有（蛋三件、`neows_lament`、`wing_boots` …）——
+  // 界面上就是"名字/说明空着"，而玩家只能靠猜。
+  const relicsBlock = /"relics": (\{[\s\S]*?\n \}),\n/.exec(zhSource);
+  check(relicsBlock !== null, "`zh.ts` 里有 relics 表");
+  const relicKeys = new Set(
+    [...(relicsBlock ? relicsBlock[1] : "").matchAll(/"([^"]+)": \{/g)].map((m) => m[1])
+  );
+  const missingRelic = [];
+  const missingRelicText = [];
+  for (const relic of content.Relics ?? []) {
+    if (!relicKeys.has(relic.Id)) missingRelic.push(relic.Id);
+    const row = new RegExp(`"${relic.Id.replace(/[.]/g, "\\\.")}": \\{[^}]*"text"`).test(
+      relicsBlock ? relicsBlock[1] : ""
+    );
+    if (!row) missingRelicText.push(relic.Id);
+  }
+  check(missingRelic.length === 0, "内容里**每一件**遗物都有中文名", missingRelic.slice(0, 6).join(", "));
+  check(missingRelicText.length === 0, "内容里**每一件**遗物都有中文说明", missingRelicText.slice(0, 6).join(", "));
+
   // §393：**说明**也要有（玩家报的"状态悬浮窗没有文字说明"）。
   // 判据是穷尽的：每一条都得有 `text`，不是"抽三条看看"。
   const missingText = [];

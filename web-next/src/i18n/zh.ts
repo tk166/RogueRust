@@ -1187,6 +1187,62 @@ const zh = {
   }
  },
  "relics": {
+  "cultist_headpiece": {
+   "name": "邪教徒头饰",
+   "text": "每场战斗开始时获得 1 层仪式。"
+  },
+  "duality": {
+   "name": "双重",
+   "text": "每打出一张攻击牌，获得 1 点敏捷。"
+  },
+  "frozen_egg": {
+   "name": "冰冻蛋",
+   "text": "之后获得的技能牌会自动升级。"
+  },
+  "gremlin_visage": {
+   "name": "小鬼面容",
+   "text": "每场战斗开始时获得 1 层虚弱。"
+  },
+  "molten_egg": {
+   "name": "熔岩蛋",
+   "text": "之后获得的攻击牌会自动升级。"
+  },
+  "neows_lament": {
+   "name": "涅奥的哀叹",
+   "text": "接下来 3 场战斗里的敌人只有 1 点生命。"
+  },
+  "nloths_hungry_face": {
+   "name": "恩洛斯的饿脸",
+   "text": "每当你获得一张牌，失去 1 点最大生命。"
+  },
+  "paper_krane": {
+   "name": "纸鹤",
+   "text": "虚弱的层数不会在回合结束时减少。"
+  },
+  "paper_phrog": {
+   "name": "纸蛙",
+   "text": "易伤的层数不会在回合结束时减少。"
+  },
+  "sling_of_courage": {
+   "name": "勇气投石索",
+   "text": "每场战斗开始时获得 2 点力量。"
+  },
+  "snecko_skull": {
+   "name": "蛇骷髅",
+   "text": "每场战斗第一次抽到诅咒时，抽 1 张牌。"
+  },
+  "the_boot": {
+   "name": "靴子",
+   "text": "小于等于 4 点的攻击伤害提升到 5 点。"
+  },
+  "toxic_egg": {
+   "name": "剧毒蛋",
+   "text": "之后获得的能力牌会自动升级。"
+  },
+  "wing_boots": {
+   "name": "飞翼靴",
+   "text": "可以无视路径限制移动，最多 3 次。"
+  },
   "akabeko": {
    "name": "赤牛",
    "text": "你在每场战斗中的第一次攻击造成 8 点额外伤害"

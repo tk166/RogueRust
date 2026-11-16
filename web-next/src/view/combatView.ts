@@ -19,7 +19,7 @@ import type { DropOption } from "../input/pointerMachine.js";
 import { liveEnemySlots, type MockScene } from "../mock/scene.js";
 import type { CombatSnapshot } from "../wasm/snapshot.js";
 import { displayName, displayText } from "../i18n/index.js";
-import { RELIC_CARRIER_STATUSES as RELIC_CARRIER_STATUSES_LIST } from "../assets/manifest.js";
+import { HIDDEN_STATUSES } from "../assets/manifest.js";
 import cardMeta from "./cardMeta.js";
 
 /** 与 `cardMeta.ts` 的 `CardMeta["kind"]` 一致（内容包 `Tags` 的五种）。 */
@@ -168,11 +168,12 @@ function statusLabel(id: string): string {
  * 判据是**机械的**：状态 id 同时也是某个遗物 id ⇒ 载体 ⇒ 隐藏。
  * 不写手写黑名单：那份名单会与内容漂（每加一件遗物就得记得改）。
  */
-// 生成物里的那张表（`native/build_assets.py`）：状态 id 去掉命名空间后与遗物同名的那批。
-const RELIC_CARRIER_STATUSES: ReadonlySet<string> = new Set(RELIC_CARRIER_STATUSES_LIST);
+// 生成物里的那张表（`native/build_assets.py`）：**不该显示**的状态 ——
+// 遗物载体（与遗物同名，§422）+ 内容标了 `hidden` 的规则标记（`standard.cap_cost_at`，§423）。
+const HIDDEN: ReadonlySet<string> = new Set(HIDDEN_STATUSES);
 
 function isRelicCarrierStatus(id: string): boolean {
-  return RELIC_CARRIER_STATUSES.has(id);
+  return HIDDEN.has(id);
 }
 
 /** 状态实例 → 展示形状。 */

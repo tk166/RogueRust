@@ -34,11 +34,11 @@ try {
 
 // ── 0. 生成物里的"遗物载体状态"表必须非空 ──────────────────────────────────
 const manifest = readFileSync(join("web-next", "src", "assets", "manifest.ts"), "utf8");
-const carriersMatch = manifest.match(/export const RELIC_CARRIER_STATUSES = (\[[^\]]*\])/);
+const carriersMatch = manifest.match(/export const HIDDEN_STATUSES = (\[[^\]]*\])/);
 const carriers = carriersMatch ? JSON.parse(carriersMatch[1]) : [];
 check(
   carriers.length > 10,
-  "生成物里有 `RELIC_CARRIER_STATUSES` 且非空（否则过滤是空转）",
+  "生成物里有 `HIDDEN_STATUSES` 且非空（否则过滤是空转）",
   `${carriers.length} 条`
 );
 

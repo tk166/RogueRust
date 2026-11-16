@@ -10466,6 +10466,7 @@ mod tests {
     ///
     /// 判据不是"赢了"（这副 10 张起始牌打不赢 400 HP 的 Boss），而是**每一步都还受理、且分裂之后
     /// 敌人真的会行动**。
+
     #[test]
     fn every_boss_fight_stays_playable_including_summons() {
         for encounter in ["enc_slime_boss", "enc_the_champ", "enc_time_eater"] {
