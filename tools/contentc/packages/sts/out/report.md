@@ -8,17 +8,17 @@ come from re-serialising the parsed document with each item removed.
 
 | quantity | bytes | vs raw | vs compact |
 |---|---|---|---|
-| source on disk (pretty-printed JSON) | 2450968 | 1.00x | — |
-| source, compact JSON | 1041473 | 2.4x | 1.00x |
-| source, compact + redundant `Children` removed | 1041473 | 2.4x | 1.00x |
-| source, compact + `Children` + presentation removed | 974117 | 2.5x | 1.07x |
-| **RDCF binary, full** | **190320** | **12.9x** | **5.5x** |
-| **RDCF binary, presentation stripped** | **152512** | **16.1x** | **6.8x** |
+| source on disk (pretty-printed JSON) | 2459122 | 1.00x | — |
+| source, compact JSON | 1043437 | 2.4x | 1.00x |
+| source, compact + redundant `Children` removed | 1043437 | 2.4x | 1.00x |
+| source, compact + `Children` + presentation removed | 976081 | 2.5x | 1.07x |
+| **RDCF binary, full** | **190560** | **12.9x** | **5.5x** |
+| **RDCF binary, presentation stripped** | **152752** | **16.1x** | **6.8x** |
 
 ### The answer to "how many bytes after pre-compiling"
 
-* `out/content.rdcf` -- complete, exact content image: **190320 B (185.9 KiB)**
-* `out/content.core.rdcf` -- same minus presentation: **152512 B (148.9 KiB)**
+* `out/content.rdcf` -- complete, exact content image: **190560 B (186.1 KiB)**
+* `out/content.core.rdcf` -- same minus presentation: **152752 B (149.2 KiB)**
 
 Against the ESP32-P4 budget of 592 KiB of usable SRAM: the full image is
 31% of SRAM, the core image 25%.  Neither has to live in SRAM at all.
@@ -29,29 +29,29 @@ PSRAM), with SRAM holding only the interpreter's registers and node cursor.
 
 | id | section | offset | bytes | count | unit |
 |---|---|---|---|---|---|
-| 0 | `STR` | 284 | 86313 | 3216 | bytes of blob |
-| 1 | `STRO` | 86600 | 12868 | 3217 | u32 offsets |
-| 2 | `OPD` | 99468 | 1616 | 202 | 8-byte opcode descs |
-| 3 | `OPF` | 101084 | 3248 | 812 | 4-byte field descs |
-| 4 | `TRM` | 104332 | 41776 | 3872 | term records |
-| 5 | `TRW` | 146108 | 7744 | 3872 | u16 word offsets |
-| 6 | `AUX` | 153852 | 7184 | 3592 | u16 cells |
-| 7 | `CARD` | 161036 | 9440 | 295 | card rows (32 B each) |
-| 8 | `STAT` | 170476 | 5960 | 149 | status rows (40 B each) |
-| 9 | `EACT` | 176436 | 2672 | 167 | enemy-action rows (16 B each) |
-| 10 | `ENCT` | 179108 | 1024 | 64 | encounter rows (16 B each) |
-| 11 | `REL` | 180132 | 1824 | 152 | relic rows (12 B each) |
-| 12 | `ROOT` | 181956 | 28 | 7 | root pointers |
-| 13 | `IDX` | 181984 | 6632 | 829 | 8-byte id entries |
-| 15 | `EV` | 188616 | 288 | 36 | event rows (8 B each) |
-| 16 | `POT` | 188904 | 528 | 33 | potion rows (16 B each) |
-| 17 | `EVND` | 189432 | 888 | 111 | event-node rows (8 B each) |
+| 0 | `STR` | 284 | 86341 | 3218 | bytes of blob |
+| 1 | `STRO` | 86628 | 12876 | 3219 | u32 offsets |
+| 2 | `OPD` | 99504 | 1616 | 202 | 8-byte opcode descs |
+| 3 | `OPF` | 101120 | 3248 | 812 | 4-byte field descs |
+| 4 | `TRM` | 104368 | 41932 | 3888 | term records |
+| 5 | `TRW` | 146300 | 7776 | 3888 | u16 word offsets |
+| 6 | `AUX` | 154076 | 7198 | 3599 | u16 cells |
+| 7 | `CARD` | 161276 | 9440 | 295 | card rows (32 B each) |
+| 8 | `STAT` | 170716 | 5960 | 149 | status rows (40 B each) |
+| 9 | `EACT` | 176676 | 2672 | 167 | enemy-action rows (16 B each) |
+| 10 | `ENCT` | 179348 | 1024 | 64 | encounter rows (16 B each) |
+| 11 | `REL` | 180372 | 1824 | 152 | relic rows (12 B each) |
+| 12 | `ROOT` | 182196 | 28 | 7 | root pointers |
+| 13 | `IDX` | 182224 | 6632 | 829 | 8-byte id entries |
+| 15 | `EV` | 188856 | 288 | 36 | event rows (8 B each) |
+| 16 | `POT` | 189144 | 528 | 33 | potion rows (16 B each) |
+| 17 | `EVND` | 189672 | 888 | 111 | event-node rows (8 B each) |
 | — | header + directory | 0 | 284 | — | — |
 
-Padding to 4-byte alignment: 3 B.
+Padding to 4-byte alignment: 5 B.
 
-Three sections carry almost everything: the string pool (`STR`+`STRO` = 99181 B,
-52%), the interned term DAG (`TRM`+`TRW`+`AUX` = 56704 B, 30%), and the
+Three sections carry almost everything: the string pool (`STR`+`STRO` = 99217 B,
+52%), the interned term DAG (`TRM`+`TRW`+`AUX` = 56906 B, 30%), and the
 fixed entity tables (21736 B, 11%).
 
 ## 2. Where the source bytes went (measured per top-level key)
@@ -62,9 +62,9 @@ under *shared*.  So the columns do not add up to the file size, by design.
 
 | top-level key | items | compact B | exclusive term B | exclusive string B |
 |---|---|---|---|---|
-| `Cards` *(table)* | 295 | 255229 | 7388 | 17568 |
-| `Statuses` *(table)* | 149 | 140915 | 7996 | 12322 |
-| `EnemyActions` *(table)* | 167 | 339864 | 10500 | 6153 |
+| `Cards` *(table)* | 295 | 255229 | 7376 | 17568 |
+| `Statuses` *(table)* | 149 | 142583 | 8116 | 12333 |
+| `EnemyActions` *(table)* | 167 | 340160 | 10524 | 6170 |
 | `Encounters` *(table)* | 64 | 143474 | 4260 | 7 |
 | `Relics` *(table)* | 152 | 16019 | 0 | 2844 |
 | `UnknownRooms` *(table)* | 36 | 2555 | 0 | 458 |
@@ -79,9 +79,9 @@ under *shared*.  So the columns do not add up to the file size, by design.
 | `Notes` *(document key -- not stored)* | 9 | 6654 | 0 | 0 |
 | `SchemaVersion` | 1 | 1 | 4 | 14 |
 | `Start` | 9 | 387 | 0 | 6 |
-| **shared (reached from >1 group)** | | | **4948** | **9545** |
+| **shared (reached from >1 group)** | | | **4972** | **9545** |
 
-Column sum 1041254 B = compact 1041473 B minus the 219 B spent on the 17 top-level key
+Column sum 1043218 B = compact 1043437 B minus the 219 B spent on the 17 top-level key
 names, their quotes and the surrounding braces.
 
 `InertKeys` / `Notes` / `UnknownRooms` / `Potions` above are **document keys**: build metadata that is serialised into neither
@@ -105,11 +105,11 @@ part of the round trip (`Rom.document()` reproduces the source minus those keys)
 
 | redundancy | compact JSON bytes it occupies | how the binary avoids it |
 |---|---|---|
-| object key names (52948 occurrences, 237 distinct) | 575646 | an opcode's field descriptors spell each key once, not per occurrence |
-| `{"kind":..,"value":..}` discriminant envelope | 201649 | the opcode *is* the kind |
+| object key names (53064 occurrences, 237 distinct) | 576805 | an opcode's field descriptors spell each key once, not per occurrence |
+| `{"kind":..,"value":..}` discriminant envelope | 202468 | the opcode *is* the kind |
 | redundant `Children` second copies | 0 | subtree interning: a repeated child is one u16 handle |
 | byte-identical program bodies | 0 | the same interning |
-| id wrapper objects (`{"value":s}` / `{"Value":s}`) | 43140 | the field's flags byte carries the spelling; the object is never stored |
+| id wrapper objects (`{"value":s}` / `{"Value":s}`) | 43160 | the field's flags byte carries the spelling; the object is never stored |
 
 These rows overlap: the envelope row is the literal serialised bytes of
 `"kind":<K>,"value":` at each of the IR nodes, and its two key names are
@@ -150,7 +150,7 @@ Sources of truth for each of those claims:
   * `Events[].situations[].TextKey`, `...Choices[].TextKey`, `Shops[].Offers[].TextKey`
   * the whole `Presentation` object (4 B compact)
 
-  Measured effect: compact 1041473 -> 974117 B; binary 190320 -> 152512 B (saves 37808 B, 19.9%).
+  Measured effect: compact 1043437 -> 976081 B; binary 190560 -> 152752 B (saves 37808 B, 19.8%).
 
 ## 4. Derived tables
 
@@ -159,10 +159,10 @@ Sources of truth for each of those claims:
 | distinct IR `kind` values | 87 |
 | distinct plain-object shapes | 99 |
 | opcodes (8 reserved + dynamic) | 194 |
-| distinct interned terms in the DAG | 3872 |
-| aux cells | 3592 |
-| pooled strings | 3216 |
-| string blob | 86313 B |
+| distinct interned terms in the DAG | 3888 |
+| aux cells | 3599 |
+| pooled strings | 3218 |
+| string blob | 86341 B |
 | content integer range on the wire | [-99, 1024] vs storable [-32766, 32767] |
 | (opcode, field) pairs that are absent in some instances | 47 |
 
@@ -180,13 +180,13 @@ contains no raw JSON text at all.
 
 | step | seconds |
 |---|---|
-| `json.loads` of 2.3 MiB source | 0.037 |
-| derive | 0.073 |
-| encode | 0.096 |
-| serialize | 0.039 |
-| total, one build | 0.244 |
+| `json.loads` of 2.3 MiB source | 0.039 |
+| derive | 0.071 |
+| encode | 0.092 |
+| serialize | 0.037 |
+| total, one build | 0.239 |
 
-Peak Python heap during the whole run (both builds, tracemalloc): **16.2 MiB**.
+Peak Python heap during the whole run (both builds, tracemalloc): **16.3 MiB**.
 The document is parsed once and never copied; the encoder holds the parsed
 dict plus the interned DAG, and each entity row stores term ids rather than
 subtrees, so peak usage stays near the cost of the parse itself.

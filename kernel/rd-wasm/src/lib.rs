@@ -4908,6 +4908,11 @@ mod tests {
             // （只选不执行，计数器永远不动，于是每轮都还是 defensive_mode —— 第一版就是这样）。
             rd_core::intent::execute_action(&mut session.state, content, &boss, choice.action_row, None)
                 .expect("the action resolves");
+            // §424：真实循环里它这一回合**结束**时会把预算重置回 30（`TurnEnded`）。
+            // 不跑这一步，测试就会看到"防御相位走完立刻又进防御态"——那是夹具漏了一拍。
+            let mut host = rd_core::host::Host::new(content);
+            host.try_run_turn_ended_triggers(&mut session.state, &boss)
+                .expect("turn end resets the budget");
         }
         assert_eq!(
             picks[0], "the_guardian.defensive_mode",
@@ -5190,6 +5195,85 @@ mod tests {
 
 
 
+    /// §424：Guardian 按 wiki 的相位（`docs/port-plan.md` §424）。
+    #[test]
+    fn the_guardian_grants_its_shift_block_immediately() {
+        let session = crate::build_session_at(7, "enc_the_guardian", 200, None, 0, 0)
+            .expect("the guardian builds");
+        let content = session.content;
+        crate::install_session(session);
+        let hero = rd_core::state::CombatantId::new("hero").expect("hero");
+        let boss = rd_core::state::CombatantId::new("the_guardian").expect("guardian");
+        let block = || {
+            crate::slot()
+                .as_ref()
+                .and_then(|f| f.state.combatant(&boss))
+                .map(|c| c.defensive_pools().iter().map(|p| p.pool.current).sum::<i32>())
+                .unwrap_or(-1)
+        };
+        let intent = || {
+            crate::slot()
+                .as_ref()
+                .and_then(|f| f.intents.first().cloned())
+                .map(|i| i.text)
+                .unwrap_or_default()
+        };
+        let hit = |amount: i32| {
+            let mut host = rd_core::host::Host::new(content);
+            let fight = crate::slot().as_mut().expect("slot");
+            {
+                let mut ctx =
+                    rd_core::exec::ExecContext::new(&mut fight.state, Some(hero), None, None, 64)
+                        .with_content(content);
+                rd_core::exec::resolve_damage(&mut ctx, &boss, amount, false).expect("hit");
+            }
+            host.try_resolve_pending_queues(&mut fight.state).expect("triggers");
+            fight.reobserve_after_external_change();
+        };
+        let end_turn = || {
+            let end = (0..crate::rd_env_action_count())
+                .find(|i| crate::rd_env_action_kind(*i) == 1)
+                .unwrap_or(-1);
+            crate::rd_env_step(end)
+        };
+
+        // ① 打 29：**不**触发（负控），没有盾
+        hit(29);
+        assert_eq!(block(), 0, "29 damage must not grant the shift block");
+        assert!(!intent().contains("defensive_mode"), "and must not shift: {}", intent());
+
+        // ② 再打 1（累计 30）：**当场** +20 格挡，意图变 defensive_mode
+        hit(1);
+        assert_eq!(block(), 20, "the shift block is granted **immediately**, not on its turn");
+        assert!(intent().contains("defensive_mode"), "intent flips at once: {}", intent());
+
+        // ③ 同一回合再打 30：**不许再给一次** 20。
+        // 可观察结果是"盾被打光"（20 吸收 + 剩下 10 打血），而不是 40 ——
+        // 若又给了一次，这里会剩 20。
+        hit(30);
+        assert_eq!(
+            block(),
+            0,
+            "a second hit in the same turn must not re-grant the shift block (block={})",
+            block()
+        );
+
+        // ④ 结束回合：它进防御态（只给 Sharp Hide），盾在它自己回合开始清空
+        assert_eq!(end_turn(), 0);
+        assert_eq!(block(), 0, "block clears at its own turn start");
+        assert!(intent().contains("roll_attack"), "next: roll attack: {}", intent());
+
+        // ⑤ Roll Attack → Twin Slam（8×2 + 30 盾）→ Whirlwind（5×4 + 30 盾）
+        assert_eq!(end_turn(), 0); // roll attack
+        let before = block();
+        assert_eq!(end_turn(), 0); // twin slam
+        assert!(
+            block() >= 30,
+            "Twin Slam must gain 30 block (before={before}, after={})",
+            block()
+        );
+    }
+
     /// §422：Guardian 的 Mode Shift 相位（见 `docs/port-plan.md` §422）。
     #[test]
     fn the_guardian_shifts_mode_on_its_turn_not_through_the_old_intent() {
@@ -5253,7 +5337,13 @@ mod tests {
             before,
             "the shifting turn must not deal damage (it was Fierce Bash 32 before §422)"
         );
-        assert_eq!(guardian_block(&session), 20, "defensive_mode grants 20 block");
+        // §424：20 格挡在 **Mode Shift 触发那一刻**就给了（英雄回合内），
+        // `defensive_mode` 只给 Sharp Hide —— 所以它自己回合开始时盾是 0（block 在它回合开始清空）。
+        assert_eq!(
+            guardian_block(&session),
+            0,
+            "defensive_mode no longer grants block (the 20 block is paid when the shift triggers)"
+        );
         assert!(
             session.intents[0].text.contains("roll_attack"),
             "next intent is Roll Attack: {}",

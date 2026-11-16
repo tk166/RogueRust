@@ -2076,35 +2076,160 @@
               "Value": "(unnamed)"
             },
             "Root": {
-              "kind": "node.setCombatantCounter",
+              "kind": "node.sequence",
               "value": {
-                "TargetSelector": {
-                  "kind": "sel.source",
-                  "value": {
-                    "Cardinality": "ZeroOrOne",
-                    "RequiredContextCapabilities": "Source"
-                  }
-                },
-                "CounterId": {
-                  "value": "mode_shift_budget"
-                },
-                "Amount": {
-                  "kind": "subtract",
-                  "value": {
-                    "Left": {
-                      "kind": "const",
-                      "value": {
-                        "Value": 0
-                      }
-                    },
-                    "Right": {
-                      "kind": "eventAmount",
-                      "value": {}
+                "Children": [
+                  {
+                    "kind": "node.conditional",
+                    "value": {
+                      "Condition": {
+                        "kind": "compare",
+                        "value": {
+                          "Op": "LessOrEqual",
+                          "Left": {
+                            "kind": "combatantCounter",
+                            "value": {
+                              "Selector": {
+                                "kind": "sel.source",
+                                "value": {
+                                  "Cardinality": "ZeroOrOne",
+                                  "RequiredContextCapabilities": "Source"
+                                }
+                              },
+                              "CounterId": "mode_shift_budget"
+                            }
+                          },
+                          "Right": {
+                            "kind": "eventAmount",
+                            "value": {}
+                          }
+                        }
+                      },
+                      "Then": {
+                        "kind": "node.sequence",
+                        "value": {
+                          "Children": [
+                            {
+                              "kind": "node.conditional",
+                              "value": {
+                                "Condition": {
+                                  "kind": "compare",
+                                  "value": {
+                                    "Op": "Equal",
+                                    "Left": {
+                                      "kind": "combatantCounter",
+                                      "value": {
+                                        "Selector": {
+                                          "kind": "sel.source",
+                                          "value": {
+                                            "Cardinality": "ZeroOrOne",
+                                            "RequiredContextCapabilities": "Source"
+                                          }
+                                        },
+                                        "CounterId": "shift_paid"
+                                      }
+                                    },
+                                    "Right": {
+                                      "kind": "const",
+                                      "value": {
+                                        "Value": 0
+                                      }
+                                    }
+                                  }
+                                },
+                                "Then": {
+                                  "kind": "node.sequence",
+                                  "value": {
+                                    "Children": [
+                                      {
+                                        "kind": "node.gainBlock",
+                                        "value": {
+                                          "TargetSelector": {
+                                            "kind": "sel.source",
+                                            "value": {
+                                              "Cardinality": "ZeroOrOne",
+                                              "RequiredContextCapabilities": "Source"
+                                            }
+                                          },
+                                          "Amount": {
+                                            "kind": "const",
+                                            "value": {
+                                              "Value": 20
+                                            }
+                                          },
+                                          "ResultKey": null
+                                        }
+                                      },
+                                      {
+                                        "kind": "node.setCombatantCounter",
+                                        "value": {
+                                          "TargetSelector": {
+                                            "kind": "sel.source",
+                                            "value": {
+                                              "Cardinality": "ZeroOrOne",
+                                              "RequiredContextCapabilities": "Source"
+                                            }
+                                          },
+                                          "CounterId": {
+                                            "value": "shift_paid"
+                                          },
+                                          "Amount": {
+                                            "kind": "const",
+                                            "value": {
+                                              "Value": 1
+                                            }
+                                          },
+                                          "Relative": false,
+                                          "ResultKey": null
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "Else": null,
+                                "ResultKey": null
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "Else": null,
+                      "ResultKey": null
+                    }
+                  },
+                  {
+                    "kind": "node.setCombatantCounter",
+                    "value": {
+                      "TargetSelector": {
+                        "kind": "sel.source",
+                        "value": {
+                          "Cardinality": "ZeroOrOne",
+                          "RequiredContextCapabilities": "Source"
+                        }
+                      },
+                      "CounterId": {
+                        "value": "mode_shift_budget"
+                      },
+                      "Amount": {
+                        "kind": "subtract",
+                        "value": {
+                          "Left": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 0
+                            }
+                          },
+                          "Right": {
+                            "kind": "eventAmount",
+                            "value": {}
+                          }
+                        }
+                      },
+                      "Relative": true,
+                      "ResultKey": null
                     }
                   }
-                },
-                "Relative": true,
-                "ResultKey": null
+                ]
               }
             },
             "MaxNodeDepth": 64,
@@ -2118,26 +2243,56 @@
               "Value": "(unnamed)"
             },
             "Root": {
-              "kind": "node.setCombatantCounter",
+              "kind": "node.sequence",
               "value": {
-                "TargetSelector": {
-                  "kind": "sel.source",
-                  "value": {
-                    "Cardinality": "ZeroOrOne",
-                    "RequiredContextCapabilities": "Source"
+                "Children": [
+                  {
+                    "kind": "node.setCombatantCounter",
+                    "value": {
+                      "TargetSelector": {
+                        "kind": "sel.source",
+                        "value": {
+                          "Cardinality": "ZeroOrOne",
+                          "RequiredContextCapabilities": "Source"
+                        }
+                      },
+                      "CounterId": {
+                        "value": "mode_shift_budget"
+                      },
+                      "Amount": {
+                        "kind": "const",
+                        "value": {
+                          "Value": 30
+                        }
+                      },
+                      "Relative": false,
+                      "ResultKey": null
+                    }
+                  },
+                  {
+                    "kind": "node.setCombatantCounter",
+                    "value": {
+                      "TargetSelector": {
+                        "kind": "sel.source",
+                        "value": {
+                          "Cardinality": "ZeroOrOne",
+                          "RequiredContextCapabilities": "Source"
+                        }
+                      },
+                      "CounterId": {
+                        "value": "shift_paid"
+                      },
+                      "Amount": {
+                        "kind": "const",
+                        "value": {
+                          "Value": 0
+                        }
+                      },
+                      "Relative": false,
+                      "ResultKey": null
+                    }
                   }
-                },
-                "CounterId": {
-                  "value": "mode_shift_budget"
-                },
-                "Amount": {
-                  "kind": "const",
-                  "value": {
-                    "Value": 30
-                  }
-                },
-                "Relative": false,
-                "ResultKey": null
+                ]
               }
             },
             "MaxNodeDepth": 64,
@@ -41761,6 +41916,54 @@
                   "Relative": false,
                   "ResultKey": null
                 }
+              },
+              {
+                "kind": "node.gainBlock",
+                "value": {
+                  "TargetSelector": {
+                    "kind": "sel.source",
+                    "value": {
+                      "Cardinality": "ZeroOrOne",
+                      "RequiredContextCapabilities": "Source"
+                    }
+                  },
+                  "Amount": {
+                    "kind": "add",
+                    "value": {
+                      "Left": {
+                        "kind": "const",
+                        "value": {
+                          "Value": 30
+                        }
+                      },
+                      "Right": {
+                        "kind": "multiply",
+                        "value": {
+                          "Left": {
+                            "kind": "combatantCounter",
+                            "value": {
+                              "Selector": {
+                                "kind": "sel.source",
+                                "value": {
+                                  "Cardinality": "ZeroOrOne",
+                                  "RequiredContextCapabilities": "Source"
+                                }
+                              },
+                              "CounterId": "mode_shift_count"
+                            }
+                          },
+                          "Right": {
+                            "kind": "const",
+                            "value": {
+                              "Value": 10
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "ResultKey": null
+                }
               }
             ]
           }
@@ -41787,25 +41990,6 @@
           "value": {
             "Children": [
               {
-                "kind": "node.gainBlock",
-                "value": {
-                  "TargetSelector": {
-                    "kind": "sel.source",
-                    "value": {
-                      "Cardinality": "ZeroOrOne",
-                      "RequiredContextCapabilities": "Source"
-                    }
-                  },
-                  "Amount": {
-                    "kind": "const",
-                    "value": {
-                      "Value": 20
-                    }
-                  },
-                  "ResultKey": null
-                }
-              },
-              {
                 "kind": "node.applyStatus",
                 "value": {
                   "TargetSelector": {
@@ -41826,29 +42010,6 @@
                   },
                   "DurationTurns": 0,
                   "Charges": 0,
-                  "ResultKey": null
-                }
-              },
-              {
-                "kind": "node.setCombatantCounter",
-                "value": {
-                  "TargetSelector": {
-                    "kind": "sel.source",
-                    "value": {
-                      "Cardinality": "ZeroOrOne",
-                      "RequiredContextCapabilities": "Source"
-                    }
-                  },
-                  "CounterId": {
-                    "value": "mode_shift_budget"
-                  },
-                  "Amount": {
-                    "kind": "const",
-                    "value": {
-                      "Value": 10
-                    }
-                  },
-                  "Relative": true,
                   "ResultKey": null
                 }
               },
@@ -41897,6 +42058,29 @@
                   "Relative": false,
                   "ResultKey": null
                 }
+              },
+              {
+                "kind": "node.setCombatantCounter",
+                "value": {
+                  "TargetSelector": {
+                    "kind": "sel.source",
+                    "value": {
+                      "Cardinality": "ZeroOrOne",
+                      "RequiredContextCapabilities": "Source"
+                    }
+                  },
+                  "CounterId": {
+                    "value": "mode_shift_count"
+                  },
+                  "Amount": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 1
+                    }
+                  },
+                  "Relative": true,
+                  "ResultKey": null
+                }
               }
             ]
           }
@@ -41915,25 +42099,6 @@
               "kind": "node.sequence",
               "value": {
                 "Children": [
-                  {
-                    "kind": "node.gainBlock",
-                    "value": {
-                      "TargetSelector": {
-                        "kind": "sel.source",
-                        "value": {
-                          "Cardinality": "ZeroOrOne",
-                          "RequiredContextCapabilities": "Source"
-                        }
-                      },
-                      "Amount": {
-                        "kind": "const",
-                        "value": {
-                          "Value": 20
-                        }
-                      },
-                      "ResultKey": null
-                    }
-                  },
                   {
                     "kind": "node.applyStatus",
                     "value": {
@@ -41955,29 +42120,6 @@
                       },
                       "DurationTurns": 0,
                       "Charges": 0,
-                      "ResultKey": null
-                    }
-                  },
-                  {
-                    "kind": "node.setCombatantCounter",
-                    "value": {
-                      "TargetSelector": {
-                        "kind": "sel.source",
-                        "value": {
-                          "Cardinality": "ZeroOrOne",
-                          "RequiredContextCapabilities": "Source"
-                        }
-                      },
-                      "CounterId": {
-                        "value": "mode_shift_budget"
-                      },
-                      "Amount": {
-                        "kind": "const",
-                        "value": {
-                          "Value": 10
-                        }
-                      },
-                      "Relative": true,
                       "ResultKey": null
                     }
                   },
@@ -42024,6 +42166,29 @@
                         }
                       },
                       "Relative": false,
+                      "ResultKey": null
+                    }
+                  },
+                  {
+                    "kind": "node.setCombatantCounter",
+                    "value": {
+                      "TargetSelector": {
+                        "kind": "sel.source",
+                        "value": {
+                          "Cardinality": "ZeroOrOne",
+                          "RequiredContextCapabilities": "Source"
+                        }
+                      },
+                      "CounterId": {
+                        "value": "mode_shift_count"
+                      },
+                      "Amount": {
+                        "kind": "const",
+                        "value": {
+                          "Value": 1
+                        }
+                      },
+                      "Relative": true,
                       "ResultKey": null
                     }
                   }
@@ -42267,6 +42432,25 @@
                     }
                   },
                   "Relative": false,
+                  "ResultKey": null
+                }
+              },
+              {
+                "kind": "node.gainBlock",
+                "value": {
+                  "TargetSelector": {
+                    "kind": "sel.source",
+                    "value": {
+                      "Cardinality": "ZeroOrOne",
+                      "RequiredContextCapabilities": "Source"
+                    }
+                  },
+                  "Amount": {
+                    "kind": "const",
+                    "value": {
+                      "Value": 30
+                    }
+                  },
                   "ResultKey": null
                 }
               }

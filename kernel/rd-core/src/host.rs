@@ -6629,9 +6629,16 @@ mod tests {
             "a fully blocked hit loses no HP -- `eventAmount` must not be the requested amount"
         );
 
-        // One more HP crosses zero.
+        // One more HP crosses zero ⇒ **Mode Shift 本身**就给 20 格挡（wiki 原文：
+        // "After losing X HP, gains 20 Block and changes current Intent to Defensive Mode"）。
+        // §424 之前这里写反了：20 格挡记在 Defensive Mode 上 ⇒ 盾晚一回合糊在玩家脸上。
         hit_for(&mut state, &mut host, 1, 0);
         assert_eq!(counter_of(&state, "the_guardian", "mode_shift_budget"), 0);
+        assert_eq!(
+            block_of(&state, "the_guardian"),
+            20,
+            "the shift grants 20 block **at the moment it triggers**"
+        );
         let row = u32::from(
             content
                 .lookup_in("the_guardian.defensive_mode", crate::content::EK_EACTION)
@@ -6640,23 +6647,41 @@ mod tests {
         );
         crate::intent::execute_action(&mut state, &content, &cid("the_guardian"), row, Some(cid("hero")))
             .expect("Defensive Mode");
+        // Defensive Mode 只给 Sharp Hide：不给格挡、也不动预算（阈值 X 恒为 30/35/40）。
         assert_eq!(
             counter_of(&state, "the_guardian", "mode_shift_budget"),
-            10,
-            "the wiki's `increased by 10 each time`: 0 + 10"
+            0,
+            "Defensive Mode must not touch the budget (X is constant per the wiki)"
         );
-        assert_eq!(block_of(&state, "the_guardian"), 20, "wiki: gains 20 Block");
+        assert_eq!(
+            block_of(&state, "the_guardian"),
+            20,
+            "and it must not grant a second 20 block"
+        );
         assert_eq!(
             stacks_of(&state, "the_guardian", "standard.sharp_hide"),
             3,
-            "and 3 Sharp Hide"
+            "Defensive Mode grants 3 Sharp Hide"
+        );
+        assert_eq!(
+            counter_of(&state, "the_guardian", "mode_shift_count"),
+            1,
+            "and counts the shift (Whirlwind's block is +10 per shift)"
         );
 
-        // The second shift therefore needs 40 cumulative (30 spent + 10). 9 is not enough, 10 is.
-        hit_for(&mut state, &mut host, 9, 0);
-        assert_eq!(counter_of(&state, "the_guardian", "mode_shift_budget"), 1);
-        hit_for(&mut state, &mut host, 1, 0);
-        assert_eq!(counter_of(&state, "the_guardian", "mode_shift_budget"), 0);
+        // 同一回合再打 30：**不**再给一次（`shift_paid`）。可观察结果是"20 盾被吃掉、
+        // 剩下的打血"——若又给了一次，这里会剩 20。
+        hit_for(&mut state, &mut host, 30, 0);
+        assert_eq!(
+            block_of(&state, "the_guardian"),
+            0,
+            "a second hit in the same turn must not re-grant the shift block"
+        );
+        assert_eq!(
+            counter_of(&state, "the_guardian", "mode_shift_count"),
+            1,
+            "and the shift is counted once"
+        );
     }
 
     /// §195.2: Awakened One's revive is **real** -- the first killing blow leaves it at 1 HP (its

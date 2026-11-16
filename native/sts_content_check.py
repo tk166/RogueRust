@@ -1305,22 +1305,26 @@ INV_ACTIONS = {
     "the_guardian.fierce_bash": ("Attack", [("damage", 32, "event")]),
     "the_guardian.vent_steam": ("Debuff", [("status", "standard.weak", 2, "event"),
                                            ("status", "standard.vulnerable", 2, "event")]),
+    # §424：wiki "Deals 5×4. Loses Sharp Hide. Gains 30（A9 35/A19 40）Block, +10 per shift"。
     "the_guardian.whirlwind": ("Attack", [("damage", 5, "event"), ("damage", 5, "event"),
                                           ("damage", 5, "event"), ("damage", 5, "event"),
                                           ("counter", "guard_mode", 0, False, "source"),
-                                          ("counter", "guard_step", 0, False, "source")]),
-    # §195.1: Mode Shift is a **budget** now (seeded at spawn from the record's `Counters`, drained
-    # by the HP actually lost), so Defensive Mode *refills* it by the wiki's +10 per trigger.
-    "the_guardian.defensive_mode": ("Buff", [("block", 20, "source"),
-                                             ("status", "standard.sharp_hide", 3, "source"),
-                                             ("counter", "mode_shift_budget", 10, True, "source"),
+                                          ("counter", "guard_step", 0, False, "source"),
+                                          ("block", ("expr", "add"), "source")]),
+    # §424：按 wiki 的 Defensive Mode —— **只给 Sharp Hide 3**（那 20 格挡是 Mode Shift
+    # 触发那一刻给的，见 `standard.mode_shift`）。阈值 X 恒为 30/35/40，**不随次数变**；
+    # 随次数变的是 Whirlwind 的格挡（+10/次）⇒ 这里记的是 `mode_shift_count +1`。
+    "the_guardian.defensive_mode": ("Buff", [("status", "standard.sharp_hide", 3, "source"),
                                              ("counter", "guard_mode", 1, False, "source"),
-                                             ("counter", "guard_step", 0, False, "source")]),
+                                             ("counter", "guard_step", 0, False, "source"),
+                                             ("counter", "mode_shift_count", 1, True, "source")]),
     "the_guardian.roll_attack": ("Attack", [("damage", 9, "event"),
                                             ("counter", "guard_step", 1, False, "source")]),
+    # §424：wiki "Deals 8×2. Loses Sharp Hide. **Gains 30 Block.**"
     "the_guardian.twin_slam": ("Attack", [("damage", 8, "event"), ("damage", 8, "event"),
                                           ("modify", "standard.sharp_hide", -99, "source"),
-                                          ("counter", "guard_step", 2, False, "source")]),
+                                          ("counter", "guard_step", 2, False, "source"),
+                                          ("block", 30, "source")]),
     # --- Hexaghost (wiki: (HP/12+1)x6, 6 + 1 Burn, 5x2, 12 Block + 2 Str, 2x6 + 3 Burn+) ---------
     "hexaghost.activate": ("Special", []),
     "hexaghost.divider": ("Attack", [("repeat", ("expr", "add"), "damage", 6, "event")]),
@@ -2832,11 +2836,10 @@ INV_ASC_VARIANTS = {
     'the_guardian.fierce_bash': [(4, [('damage', 36, 'event')])],
     'the_guardian.roll_attack': [(4, [('damage', 10, 'event'),
                                       ('counter', 'guard_step', 1, False, 'source')])],
-    'the_guardian.defensive_mode': [(19, [('block', 20, 'source'),
-                                          ('status', 'standard.sharp_hide', 4, 'source'),
-                                          ('counter', 'mode_shift_budget', 10, True, 'source'),
+    'the_guardian.defensive_mode': [(19, [('status', 'standard.sharp_hide', 4, 'source'),
                                           ('counter', 'guard_mode', 1, False, 'source'),
-                                          ('counter', 'guard_step', 0, False, 'source')])],
+                                          ('counter', 'guard_step', 0, False, 'source'),
+                                          ('counter', 'mode_shift_count', 1, True, 'source')])],
     # Hexaghost (Sear 1 Burn->A19 2, Tackle 5x2->A4 6x2, Inflame 2 Str->A19 3, Inferno 2x6->A4 3x6).
     'hexaghost.sear': [(19, [('damage', 6, 'event'),
                              ('card', 'burn', 2, 'DiscardPile', 'event')])],
