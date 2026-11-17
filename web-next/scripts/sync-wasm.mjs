@@ -40,14 +40,35 @@ const sha256 = createHash("sha256").update(bytes).digest("hex");
 // 而 `web-package` 闸门要求 `web/rd_wasm.wasm` 与重编逐字节相同。写进清单即可：
 // 页面显示它，导出回放时把它拼到脚本头（内核只负责容忍那一格）。
 const commit = (() => {
-  try {
-    const out = execFileSync("git", ["rev-parse", "--short=9", "HEAD"], { cwd: REPO });
-    const sha = String(out).trim();
-    const dirty = execFileSync("git", ["status", "--porcelain"], { cwd: REPO }).toString().trim() !== "";
-    return sha ? sha + (dirty ? "-dirty" : "") : "unknown";
-  } catch {
+  // ⚠️ 验收链的 `PATH` 是**剥空**的（只剩 cargo/bin 与 System32），`git` 不在里面 ——
+  // 第一版直接 `execFileSync("git", …)` 于是在验收里静默写成 `unknown`（而页面/闸门
+  // 两边都是 unknown，看起来"一致"，其实这一格什么都没记）。所以按"PATH → 常见安装位置"试。
+  const candidates = [
+    "git",
+    "C:\Program Files\Git\cmd\git.exe",
+    "C:\Program Files (x86)\Git\cmd\git.exe",
+    "/usr/bin/git",
+    "/usr/local/bin/git",
+  ];
+  const run = (args) => {
+    for (const exe of candidates) {
+      try {
+        const out = execFileSync(exe, args, { cwd: REPO });
+        const text = String(out).trim();
+        if (text !== "") return text;
+      } catch {
+        /* 试下一个 */
+      }
+    }
+    return null;
+  };
+  const sha = run(["rev-parse", "--short=9", "HEAD"]);
+  if (!sha) {
+    console.warn("SYNC_WASM WARN: 读不到 git（commit=unknown）—— 回放脚本将不带构建信息");
     return "unknown";
   }
+  const dirty = (run(["status", "--porcelain"]) ?? "") !== "";
+  return sha + (dirty ? "-dirty" : "");
 })();
 await mkdir(PUBLIC, { recursive: true });
 await copyFile(SOURCE, TARGET);

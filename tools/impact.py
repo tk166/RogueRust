@@ -131,7 +131,7 @@ AREAS = [
             "ui-card-hit",
             "ui-serve-port", "ui-map-align", "ui-readout", "ui-layout-words",
             "ui-cues", "ui-assets", "ui-assets-render", "ui-card-hit",
-            "ui-readout-2",
+            "ui-readout-2", "ui-replay-file",
         ],
     },
     {
@@ -145,7 +145,8 @@ AREAS = [
         "gates": [
             "sts-content", "coverage-matrix", "mechanics-audit", "ui-assets",
             "ui-assets-render", "ui-layout-words", "ui-cues", "ui-replay",
-            "ui-archive", "ui-save", "ui-wasm-fixtures", "ui-readout-2", "impact-check",
+            "ui-archive", "ui-save", "ui-wasm-fixtures", "ui-readout-2", "ui-replay-file",
+            "impact-check",
         ],
     },
     {

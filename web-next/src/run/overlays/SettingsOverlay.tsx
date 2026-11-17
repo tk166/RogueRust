@@ -275,6 +275,37 @@ export function SettingsOverlay({
             >
               导出回放（至剪贴板）
             </button>
+            {/*
+              §427：**写到文件**。本机开发服务器（`serve.mjs`）的 `POST /__replay` 会把脚本
+              落到 `.git/replays/`（天生不被 git 跟踪）。玩家只要把路径贴出来，就不必再复制
+              一整段脚本文本 —— 省的是上下文，也是"人工转抄丢字符"这一类错误。
+              静态托管没有这个端点 ⇒ 退回剪贴板并说明原因。
+            */}
+            <button
+              type="button"
+              data-replay-file
+              onClick={async () => {
+                const { text, reason } = onExportReplay();
+                setReplayOut(text ?? "");
+                if (text === null) {
+                  setReplayResult(reason ?? "导出被拒绝（内核没给原因）");
+                  return;
+                }
+                try {
+                  const response = await fetch("/__replay", { method: "POST", body: text });
+                  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                  const body = (await response.json()) as { path?: string; bytes?: number };
+                  setReplayResult(`已写入 ${body.path ?? "?"}（${body.bytes ?? text.length} 字节）`);
+                } catch (error) {
+                  setReplayResult(
+                    `写文件失败（${error instanceof Error ? error.message : String(error)}）· ` +
+                      "这个部署没有本机服务器，请用左边的剪贴板导出"
+                  );
+                }
+              }}
+            >
+              导出回放（到文件）
+            </button>
             <button
               type="button"
               data-replay-copy

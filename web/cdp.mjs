@@ -16,6 +16,7 @@ import { extname, join, normalize } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { decodePng } from "./pixels.mjs";
+import { handleReplayWrite } from "./replay_sink.mjs";
 
 const HERE = fileURLToPath(new URL("./", import.meta.url));
 const ROOT = normalize(join(HERE, ".."));
@@ -64,6 +65,9 @@ export async function openPage({
 
   let port = 0;
   const server = createServer(async (req, res) => {
+    // §427：闸门服务器也支持 `POST /__replay`（与玩家那条 `serve.mjs` 用**同一份**实现，
+    // 否则闸门测的就不是玩家真正跑的那条路）。
+    if (await handleReplayWrite(req, res, ROOT)) return;
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
     const file = normalize(join(ROOT, path));
     if (!file.startsWith(ROOT)) {

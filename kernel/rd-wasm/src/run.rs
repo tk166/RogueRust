@@ -3222,6 +3222,21 @@ fn effect_from(
 /// Returns `0`, `-1` when there is no such slot, or `-2` with text.
 #[no_mangle]
 pub extern "C" fn rd_env_use_potion(slot: i32, target: i32) -> i32 {
+    // §425/§427：先做，**成功之后**再记。
+    //
+    // 记录的第 5 列是**用药之后**的战斗哈希（与 `play`/`end_turn` 同一格语义）。
+    // 第一版记在动手之前 ⇒ 回放比的是"用药后"而记录写的是"用药前"，必然分叉
+    // （实测 Elixir 那局第 6 步：期望 7211fbda…，回放得到 a4cac138…）。
+    let code = use_potion_impl(slot, target);
+    if code == 0 {
+        if let Some(run) = run_slot().as_mut() {
+            run.log_fight_step(K_USE_POTION, slot, target);
+        }
+    }
+    code
+}
+
+fn use_potion_impl(slot: i32, target: i32) -> i32 {
     if slot < 0 {
         return -1;
     }
@@ -3240,11 +3255,6 @@ pub extern "C" fn rd_env_use_potion(slot: i32, target: i32) -> i32 {
     else {
         return refuse(&std::format!("药水 `{id}` 不在内容的 `POT` 表里"));
     };
-    // §425：喝药水改状态（腰带、血量、战斗），**必须进脚本** —— 否则回放到它之后的问句
-    // 一定分叉（实测：Elixir 那局第 5 步就分叉，因为回放里没人喝这瓶药）。
-    if let Some(run) = run_slot().as_mut() {
-        run.log_fight_step(K_USE_POTION, slot, target);
-    }
 
     // §292：`sacred_bark` —— "Double the effectiveness of potions"。乘在**这一处**：下面的
     // `use_run_atoms` 与战斗层原子读的都是同一个 `amount`，所以"回 25 血"与"造成 12 伤害"
@@ -4677,7 +4687,14 @@ pub unsafe extern "C" fn rd_run_grant_potion(ptr: *const u8, len: i32) -> i32 {
     match session.state.push_potion(id) {
         // No re-publish: the run's observation is computed per call (), unlike the
         // fight's cached snapshot. The belt is drawn from , which reads the state.
-        Ok(()) => 0,
+        //
+        // §427：**立刻上戳**。`log` 是"动手之前记"，哈希靠**下一条**记录懒上戳；如果下一条
+        // 是"喝药水"（它记在**用药之后**），那 grant 的哈希就会把喝药水也算进去 ⇒ 回放必分叉
+        // （实测第 5 步：期望 b6914726…，回放得到 b39bf967…）。
+        Ok(()) => {
+            session.stamp();
+            0
+        }
         Err(e) => {
             set_error(&std::format!("放不进腰带：{e:?}"));
             -2
@@ -4727,6 +4744,11 @@ pub unsafe extern "C" fn rd_run_grant_relic(ptr: *const u8, len: i32) -> i32 {
             // §292/§293：拾取欠账（`calling_bell` / `cauldron`）在这里也要兑现，
             // 与宝箱/奖励/商店三个真入口同一条规矩。
             settle_pickup_debts();
+            // §427：立刻上戳（与 `grant_potion` 同一条理由：懒上戳会把**下一条**动作的
+            // 效果也算进这一条的哈希）。
+            if let Some(run) = run_slot().as_mut() {
+                run.stamp();
+            }
             0
         }
         Err(e) => {
@@ -10555,12 +10577,18 @@ mod tests {
         assert!(script.contains(";pick,"), "脚本里要有 pick: {script}");
         assert!(script.contains(";confirm,"), "脚本里要有 confirm: {script}");
 
-        // ⚠️ 这里**不**断言"0 分叉"：这局靠 `grant_potion` + 喝药水造问句，而**药水的消耗
-        // 时机**在回放里还差一笔账（见 `port-plan.md` §425.5）。闸门此刻只断言"回答被记下来了"
-        // —— 它要防的正是"脚本里没有 pick/confirm ⇒ 回放卡在 pending"。别把这条写成"回放正确"。
         assert!(
             script.contains(";use_potion,"),
             "脚本里要有 use_potion（喝药水也改状态）: {script}"
+        );
+        // §427：整局必须**0 分叉**。以前这条只断言"记录都在"，因为药水那笔账没结
+        // （记录写在动手之前 ⇒ 比的是"用药后"而写的是"用药前"）。现在结掉了，断言可以变硬。
+        let code = unsafe { rd_run_replay_from(script.as_ptr(), script.len() as i32) };
+        assert_eq!(
+            code,
+            0,
+            "含问句 + 喝药水的一局必须 0 分叉（{}）",
+            run_error_text()
         );
     }
 
