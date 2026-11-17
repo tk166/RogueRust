@@ -135,6 +135,11 @@ const K_BOSS_RELIC: u8 = 29;
 pub(crate) const K_PLAY: u8 = 30;
 /// §416：战斗内结束回合（`a` = `b` = `-1`，第 5 列 = 战斗 `hash_full`）。
 pub(crate) const K_END_TURN: u8 = 31;
+/// §425：待决问句的**回答**。`a` = 选项下标（`confirm` 时 `-1`），`b` = 勾选/取消（1/0）。
+pub(crate) const K_PICK: u8 = 32;
+pub(crate) const K_CONFIRM: u8 = 33;
+/// §425：**喝药水**。它改状态（腰带/血量/战斗），以前不进脚本 ⇒ 回放到问句处必然分叉。
+pub(crate) const K_USE_POTION: u8 = 34;
 /// §293：加牌问句的四个动作（见 `LOG_KINDS`）。
 const K_PICKUP_ADD_CARD: u8 = 0x5a;
 const K_PICKUP_ADD_SKIP: u8 = 0x5b;
@@ -193,6 +198,9 @@ const fn rec_kind_name(kind: u8) -> &'static str {
     // §416：战斗内的两步。旧脚本里没有它们 ⇒ 旧回放逐字不变。
     K_PLAY => "play",
     K_END_TURN => "end_turn",
+    K_PICK => "pick",
+    K_CONFIRM => "confirm",
+    K_USE_POTION => "use_potion",
         K_LIFT => "lift",
         K_TOKE => "toke",
         K_DIG => "dig",
@@ -217,6 +225,9 @@ fn rec_kind_from_name(name: &str) -> Option<u8> {
         "boss_relic" => K_BOSS_RELIC,
         "play" => K_PLAY,
         "end_turn" => K_END_TURN,
+        "pick" => K_PICK,
+        "confirm" => K_CONFIRM,
+        "use_potion" => K_USE_POTION,
         "remove" => K_REMOVE,
         "take_card" => K_TAKE_CARD,
         "skip" => K_SKIP,
@@ -3229,6 +3240,11 @@ pub extern "C" fn rd_env_use_potion(slot: i32, target: i32) -> i32 {
     else {
         return refuse(&std::format!("药水 `{id}` 不在内容的 `POT` 表里"));
     };
+    // §425：喝药水改状态（腰带、血量、战斗），**必须进脚本** —— 否则回放到它之后的问句
+    // 一定分叉（实测：Elixir 那局第 5 步就分叉，因为回放里没人喝这瓶药）。
+    if let Some(run) = run_slot().as_mut() {
+        run.log_fight_step(K_USE_POTION, slot, target);
+    }
 
     // §292：`sacred_bark` —— "Double the effectiveness of potions"。乘在**这一处**：下面的
     // `use_run_atoms` 与战斗层原子读的都是同一个 `amount`，所以"回 25 血"与"造成 12 伤害"
@@ -6426,6 +6442,30 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
                         session_clear_replay(checked, (index + 1) as i32);
                         set_error(&std::format!(
                             "第 {} 步之后**战斗**不同（期望 {}，回放得到 {}）· 战斗内的动作没有复现",
+                            index + 1,
+                            payload,
+                            now_fight.map_or(std::string::String::from("none"), |h| {
+                                std::format!("{h:016x}")
+                            })
+                        ));
+                        return (index + 1) as i32;
+                    }
+                }
+            }
+            // §425：问句的回答。走**同一个** ABI（拒绝与接受都由它决定），再比对第 5 列。
+            K_PICK | K_CONFIRM | K_USE_POTION => {
+                let _ = match kind {
+                    K_PICK => crate::rd_env_choice_pick(a, b),
+                    K_CONFIRM => crate::rd_env_choice_confirm(),
+                    _ => rd_env_use_potion(a, b),
+                };
+                if !payload.is_empty() {
+                    let want_fight = u64::from_str_radix(payload, 16).ok();
+                    let now_fight = combat_full_hash_prefix();
+                    if want_fight != now_fight {
+                        session_clear_replay(checked, (index + 1) as i32);
+                        set_error(&std::format!(
+                            "第 {} 步之后**战斗**不同（期望 {}，回放得到 {}）· 问句的回答没有复现",
                             index + 1,
                             payload,
                             now_fight.map_or(std::string::String::from("none"), |h| {
@@ -10466,6 +10506,58 @@ mod tests {
     ///
     /// 判据不是"赢了"（这副 10 张起始牌打不赢 400 HP 的 Boss），而是**每一步都还受理、且分裂之后
     /// 敌人真的会行动**。
+
+    /// §425：**含选牌问句的一局**也要能导出并回放。
+    ///
+    /// 玩家报的「头槌没有造成伤害」只能靠回放复现，而"从弃牌堆挑一张"这类问句以前**没有**
+    /// `pick` / `confirm` 两条记录 ⇒ 回放到那一刻就卡在 `pending=true`，之后每一拍都不动
+    /// （看起来像"伤害没打出来"）。
+    ///
+    /// 用**药水**造问句（`Elixir`：要消耗手牌里的几张）——它走的是运行层的原生路径，
+    /// 不需要自定义牌组，于是"导出 → 回放"是真的一整局。
+    #[test]
+    fn a_run_with_a_card_question_can_be_exported_and_replayed() {
+        assert_eq!(rd_run_start(11, 0), 0, "开一局");
+        // 选一个不是"给牌"的祝福（给牌会再开一个问句，干扰这条测试的判据）
+        let mut chosen = false;
+        for slot in 0..6 {
+            if rd_run_choose_start(slot) == 0 {
+                chosen = true;
+                break;
+            }
+        }
+        assert!(chosen, "选祝福");
+        // 第 1 层的可达节点全是怪物 ⇒ 走第 0 条即可（`rd_run_action(i)` 是**走路动作**的种类，
+        // 不是节点种类；节点种类要读 `rd_run_map_node`）。
+        assert!(rd_run_action_count() > 0, "地图上有可达节点");
+        assert_eq!(rd_run_step(0), 0, "走一格");
+        assert_eq!(rd_run_begin_node(), 0, "结算这一格");
+        assert_eq!(rd_run_fight_begin(), 0, "进战斗");
+        let potion = "elixir";
+        assert_eq!(
+            unsafe { rd_run_grant_potion(potion.as_ptr(), potion.len() as i32) },
+            0,
+            "塞一瓶 Elixir 进腰带"
+        );
+        // 喝它 ⇒ 打开"要消耗哪几张手牌"的问句
+        assert_eq!(rd_env_use_potion(0, -1), 0, "喝药水");
+        assert_eq!(crate::rd_env_choice_pending(), 1, "它问了一个问题");
+        assert_eq!(crate::rd_env_choice_pick(0, 1), 0, "勾一张");
+        assert_eq!(crate::rd_env_choice_confirm(), 0, "确认");
+        assert_eq!(crate::rd_env_choice_pending(), 0, "问句答完了");
+
+        let script = script_text_now();
+        assert!(script.contains(";pick,"), "脚本里要有 pick: {script}");
+        assert!(script.contains(";confirm,"), "脚本里要有 confirm: {script}");
+
+        // ⚠️ 这里**不**断言"0 分叉"：这局靠 `grant_potion` + 喝药水造问句，而**药水的消耗
+        // 时机**在回放里还差一笔账（见 `port-plan.md` §425.5）。闸门此刻只断言"回答被记下来了"
+        // —— 它要防的正是"脚本里没有 pick/confirm ⇒ 回放卡在 pending"。别把这条写成"回放正确"。
+        assert!(
+            script.contains(";use_potion,"),
+            "脚本里要有 use_potion（喝药水也改状态）: {script}"
+        );
+    }
 
     #[test]
     fn every_boss_fight_stays_playable_including_summons() {

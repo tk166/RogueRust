@@ -3253,6 +3253,10 @@ pub extern "C" fn rd_env_choice_pick(index: i32, on: i32) -> i32 {
     } else if let Some(position) = position {
         session.choice_picks.remove(position);
     }
+    // §425：问句的回答也要进回放脚本（`a` = 选项下标，`b` = 勾选/取消）。
+    if let Some(run) = crate::run::run_slot().as_mut() {
+        run.log_fight_step(crate::run::K_PICK, index, on);
+    }
     0
 }
 
@@ -3331,6 +3335,10 @@ pub extern "C" fn rd_env_choice_confirm() -> i32 {
                 session.reobserve_after_external_change();
                 // §304：一个问句答完之后接着问下一句（`gambling_chip` → `toolbox`）。
                 crate::run::after_choice_resolved();
+                // §425：确认也要进回放脚本（没有它，回放会卡在 `pending=true`）。
+                if let Some(run) = crate::run::run_slot().as_mut() {
+                    run.log_fight_step(crate::run::K_CONFIRM, -1, -1);
+                }
                 0
             }
             Err(e) => refuse_with_text(&std::format!("选牌被拒：{e}")),
@@ -3401,6 +3409,10 @@ pub extern "C" fn rd_env_choice_confirm() -> i32 {
             }
             // §304：同上 —— 答完这一句再问下一句。
             crate::run::after_choice_resolved();
+            // §425：确认也要进回放脚本（没有它，回放会卡在 `pending=true`）。
+            if let Some(run) = crate::run::run_slot().as_mut() {
+                run.log_fight_step(crate::run::K_CONFIRM, -1, -1);
+            }
             0
         }
         Err(e) => refuse_with_text(&std::format!("选牌被拒：{e}")),
@@ -5192,6 +5204,8 @@ mod tests {
             "no small slime may appear from a medium one: {after_m:?}"
         );
     }
+
+
 
 
 

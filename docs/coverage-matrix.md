@@ -46,7 +46,7 @@
 | 药水 | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **合计** | 957 | 714 | 234 | 9 | 477 | 195 | 86 | 0 |
 
-扫描到的具名测试：**1265** 条；wiki dump：**45** 份（其中 52 只怪有 dump）。
+扫描到的具名测试：**1266** 条；wiki dump：**45** 份（其中 52 只怪有 dump）。
 
 事件：池里有 **39** 个位次、**36** 个不同 id（`golden_idol` / `ancient_forge` / `purification_shrine` 跨幕复用）。
 
@@ -1025,7 +1025,7 @@
 | dexterity_potion | yes | the_potions_are_readable | — | — | — | the_potions_are_readable |
 | distilled_chaos | yes | the_potions_are_readable, distilled_chaos_plays_the_top_three_for_free | — | — | — | the_potions_are_readable |
 | duplication_potion | yes | the_potions_are_readable | — | — | — | the_potions_are_readable |
-| elixir | yes | the_potions_are_readable, every_potion_in_the_table_classifies_as_known …(+1) | — | — | — | the_potions_are_readable |
+| elixir | yes | the_potions_are_readable, every_potion_in_the_table_classifies_as_known …(+2) | — | — | — | the_potions_are_readable |
 | energy_potion | yes | the_potions_are_readable, a_shop_stocks_all_four_shelves_with_the_wikis_composition …(+5) | — | — | — | the_potions_are_readable |
 | entropic_brew | yes | the_potions_are_readable, entropic_brew_fills_the_belt_after_freeing_its_own_slot | — | — | — | the_potions_are_readable |
 | essence_of_steel | yes | the_potions_are_readable | — | — | — | the_potions_are_readable |
