@@ -53,6 +53,9 @@ export interface RunProbe {
   act(): number;
   /** 素材注册表的**降级计数**（空 = 每个 id 都在清单里）。 */
   assetsUnknown(): string[];
+  /** §426：这个构建的 commit（`unknown` = 编译时读不到 git）。 */
+  buildCommit(): string;
+
   /** 导出回放脚本（`null` = 内核拒绝）。 */
   exportReplay(): string | null;
   /** 最近一次导出被拒的**真实**原因（`null` = 上一次导出成功）。§417：界面照它显示。 */
@@ -227,6 +230,7 @@ export function installRunProbe(store: RunStore): void {
 
     act: () => store.getState().act,
     assetsUnknown: () => unknownAssets(),
+    buildCommit: () => store.hostForCombat.buildCommit(),
     exportReplay: () => store.exportReplay(),
     exportRefusalReason: () => store.exportRefusalReason(),
     importReplay(text: string) {

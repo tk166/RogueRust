@@ -11,6 +11,7 @@
 
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,6 +36,19 @@ try {
 }
 
 const sha256 = createHash("sha256").update(bytes).digest("hex");
+// §426：这份产物是哪个 commit 编的。**不烧进 wasm** —— 那会让产物每次提交后都变，
+// 而 `web-package` 闸门要求 `web/rd_wasm.wasm` 与重编逐字节相同。写进清单即可：
+// 页面显示它，导出回放时把它拼到脚本头（内核只负责容忍那一格）。
+const commit = (() => {
+  try {
+    const out = execFileSync("git", ["rev-parse", "--short=9", "HEAD"], { cwd: REPO });
+    const sha = String(out).trim();
+    const dirty = execFileSync("git", ["status", "--porcelain"], { cwd: REPO }).toString().trim() !== "";
+    return sha ? sha + (dirty ? "-dirty" : "") : "unknown";
+  } catch {
+    return "unknown";
+  }
+})();
 await mkdir(PUBLIC, { recursive: true });
 await copyFile(SOURCE, TARGET);
 // `dist/` 入库，但 wasm 不入库 ⇒ 已构建的产物目录也要放一份，否则闸门 28 打开页面时 404。
@@ -49,6 +63,7 @@ await writeFile(
   JSON.stringify(
     {
       note: "复制自 web/rd_wasm.wasm（唯一构建产物）。装载时比对 sha256；不一致就拒绝启动。",
+      commit,
       source: "web/rd_wasm.wasm",
       bytes: bytes.length,
       sha256,
@@ -58,4 +73,4 @@ await writeFile(
   ) + "\n",
   "utf8"
 );
-console.log(`SYNC_WASM PASS bytes=${bytes.length} sha256=${sha256.slice(0, 12)}`);
+console.log(`SYNC_WASM PASS bytes=${bytes.length} sha256=${sha256.slice(0, 12)} commit=${commit}`);

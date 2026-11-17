@@ -6258,15 +6258,20 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
     // 第二种存在的理由是：**回档之后接着打的步，只有档案能说明它的起点**。
     let parts: std::vec::Vec<&str> = fields.split(',').collect();
     match parts.first().copied() {
-        Some("S") if parts.len() == 4 => {
+        // §426：`S,seed,asc,pin`（旧）与 `S,seed,asc,pin,commit`（新）都收。
+        Some("S") if parts.len() == 4 || parts.len() == 5 => {
             // §166：**先问内容，再问别的**。这一步在第一条记录之前，所以内容不同的脚本连一步都
             // 不会被应用 —— 而不是走到一半以"第 N 步分叉"或 `UnknownCard` 的形式暴露。
             let pin = u32::from_str_radix(parts[3], 16).unwrap_or(0);
+            // §426：脚本来自哪个 commit（旧脚本没有这一格 ⇒ 空串）。
+            let recorded = parts.get(4).copied().unwrap_or("");
             if pin != content_fingerprint() as u32 {
                 set_error(&std::format!(
-                    "内容版本不同（脚本 {:08x}，本机 {}）· 这份脚本是用另一份内容编的，重新导出再回放",
+                    "内容版本不同（脚本 {:08x}，本机 {}）· 这份脚本来自 {}                      —— 用同一份内容重新导出，或 `git checkout {}` 之后再回放",
                     pin,
-                    content_pin_text()
+                    content_pin_text(),
+                    if recorded.is_empty() { "旧版脚本（未记录 commit）" } else { recorded },
+                    if recorded.is_empty() { "<脚本对应的提交>" } else { recorded }
                 ));
                 return -2;
             }
@@ -10557,6 +10562,24 @@ mod tests {
             script.contains(";use_potion,"),
             "脚本里要有 use_potion（喝药水也改状态）: {script}"
         );
+    }
+
+    /// §426：脚本头可以带**第 5 格 = 构建的 commit**（由页面在导出时拼上），
+    /// 而旧脚本（4 格）必须仍然可用 —— 加判据不能把旧证据全废掉。
+    ///
+    /// 为什么 commit 不烧进 wasm：`web-package` 闸门要求 `web/rd_wasm.wasm` 与重编**逐字节相同**，
+    /// 而把 sha 编进二进制会让它每次提交后都变。所以由 `sync-wasm` 写进 `wasm.json`，
+    /// 页面在**导出时**拼到头部；内核这边只负责**容忍**这一格。
+    #[test]
+    fn a_script_head_with_a_commit_is_accepted() {
+        assert_eq!(rd_run_start(7, 0), 0, "开一局");
+        let with_commit = std::format!("RDR1,S,7,0,{},e6b70ab06;", super::content_pin_text());
+        let code = unsafe { rd_run_replay_from(with_commit.as_ptr(), with_commit.len() as i32) };
+        assert_eq!(code, 0, "5 格头（带 commit）必须能回放（{}）", run_error_text());
+
+        let old = std::format!("RDR1,S,7,0,{};", super::content_pin_text());
+        let code = unsafe { rd_run_replay_from(old.as_ptr(), old.len() as i32) };
+        assert_eq!(code, 0, "4 格头的旧脚本必须仍然能回放（{}）", run_error_text());
     }
 
     #[test]

@@ -154,6 +154,8 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 export class WasmHost {
   private readonly ex: Exports;
   private readonly decoder = new TextDecoder();
+  /** §426：清单里的构建 commit（`unknown` = 清单没写）。 */
+  private manifestCommit = "unknown";
   readonly diagnostics: WasmDiagnostics;
 
   private constructor(ex: Exports, diagnostics: WasmDiagnostics) {
@@ -189,7 +191,12 @@ export class WasmHost {
           "先在 web-next 里跑 `npm run wasm`（把 web/rd_wasm.wasm 同步过来并记 sha256）。"
       );
     }
-    const manifest = (await manifestResponse.json()) as { sha256?: string; source?: string };
+    const manifest = (await manifestResponse.json()) as {
+      sha256?: string;
+      source?: string;
+      /** §426：这份 wasm 是哪个 commit 编的（`sync-wasm.mjs` 从 git 读）。 */
+      commit?: string;
+    };
     if (!manifest.sha256) {
       throw new Error(`wasm 清单缺少 sha256：${manifestUrl}`);
     }
@@ -205,7 +212,11 @@ export class WasmHost {
     const ex = instance.exports as Exports;
     const diagnostics = validate(ex, sha256);
     if (!diagnostics.ok) throw new WasmMismatch(diagnostics);
-    return new WasmHost(ex, diagnostics);
+    const host = new WasmHost(ex, diagnostics);
+    // §426：commit 只在清单里（不烧进 wasm —— 那会让产物每次提交都变，`web-package` 闸门要求
+    // 逐字节相同）。页面在**导出回放**时把它拼到头部，设置面板也显示它。
+    host.manifestCommit = manifest.commit ?? "unknown";
+    return host;
   }
 
   // ── 文本（`_len` / `_into` 一对：先问长度，再写进模块自己的 scratch）──────────
@@ -1161,6 +1172,16 @@ export class WasmHost {
    * 那三条是**候选定义**、没有牌堆；`source === 1` 时是一个真牌堆。所以"有没有牌堆"必须看
    * `source`，不能拿 `pile_len(3) === 0` 去猜（§161.5 的教训：两个词表各认一半就会漂）。
    */
+  /**
+   * §426：这个 wasm 是哪个 commit 编出来的（`build.rs` 烧进去的）。
+   *
+   * 回放脚本头里也有同一格，于是"内容版本不同"的拒绝能说清"这份脚本来自哪个版本"；
+   * 设置面板显示它，玩家报障时不必再问版本。
+   */
+  buildCommit(): string {
+    return this.manifestCommit;
+  }
+
   choice(): PendingChoice | null {
     const call = (name: string) => (this.ex[name] as () => number)();
     if (call("rd_env_choice_pending") !== 1) return null;

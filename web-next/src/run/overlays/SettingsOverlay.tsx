@@ -32,6 +32,8 @@ export interface SettingsOverlayProps {
   readonly onImport: (text: string) => { code: number; message: string };
   /** 导出回放脚本（内核写）；`text === null` 时 `reason` 说明真实原因。 */
   readonly onExportReplay: () => { text: string | null; reason: string | null };
+  /** §426：这个构建的 commit（`unknown` = 编译时读不到 git）。 */
+  readonly buildCommit: string;
   /** 导入回放脚本并**逐步对拍**。 */
   readonly onImportReplay: (text: string) => { code: number; checked: number; diverged: number; message: string };
 }
@@ -45,6 +47,7 @@ export function SettingsOverlay({
   onImport,
   onExportReplay,
   onImportReplay,
+  buildCommit,
 }: SettingsOverlayProps) {
   /** §416：战斗中吗（导出允许、导入会丢掉当前这场 ⇒ 要警告）。 */
   const inFight = state.scene.base === SCENE.combat;
@@ -60,7 +63,13 @@ export function SettingsOverlay({
       <div className="run-overlay-card run-settings">
         <header className="deck-select-head">
           <h3>设置与诊断</h3>
-          <p className="muted">Esc 关闭</p>
+          {/*
+            §426：把**构建的 commit** 摆在面板顶部。玩家报障时"你玩的哪个版本"就不用再问 ——
+            回放脚本头里也带同一格，两边能对上。
+          */}
+          <p className="muted">
+            Esc 关闭 · 构建 <span data-build-commit>{buildCommit}</span>
+          </p>
         </header>
 
         <dl className="settings-grid">

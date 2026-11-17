@@ -85,7 +85,25 @@ await sleep(150);
 const script = await ev("window.__run.exportReplay()");
 summary.bytes = script?.length ?? 0;
 check(typeof script === "string" && script.length > 20, "导出回放脚本非空", `${summary.bytes} 字节`);
-check(/^RDR1,S,7,0,[0-9a-f]{8};/.test(script ?? ""), "脚本头自带 seed/进阶/内容指纹（RDR1,S,7,0,…）", (script ?? "").slice(0, 28));
+// §426：头部是 `RDR1,S,seed,asc,pin`（旧）或 `…,commit`（新）。两种都收，
+// 但**新导出的必须带 commit** —— 否则"任意版本都能回测"这件事又只能靠猜。
+check(
+  /^RDR1,S,7,0,[0-9a-f]{8}(,[0-9a-zA-Z._-]+)?;/.test(script ?? ""),
+  "脚本头自带 seed/进阶/内容指纹（RDR1,S,7,0,…）",
+  (script ?? "").slice(0, 40)
+);
+const headFields = String(script ?? "").split(";")[0].split(",");
+// 切出来是 `RDR1,S,seed,asc,pin,commit` ⇒ 6 段（`RDR1` 也是段）。
+check(
+  headFields.length === 6 && headFields[5].length > 0,
+  "脚本头带**构建的 commit**（§426：任意版本都能回测）",
+  headFields.join(",")
+);
+check(
+  headFields[5] === (await ev("window.__run.buildCommit()")),
+  "脚本头的 commit == 当前构建的 commit",
+  `${headFields[5]} vs ${await ev("window.__run.buildCommit()")}`
+);
 const records = (script ?? "").split(";").filter(Boolean);
 summary.steps = records.length - 1;
 check(summary.steps >= 5, "脚本里至少 5 步（走一格 + 一场战斗 + 结算）", `${summary.steps} 步`);

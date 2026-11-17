@@ -619,6 +619,7 @@ export function RunApp() {
           onExport={() => ({ text: store.exportArchive(), reason: store.exportRefusalReason() })}
           onImport={(text) => store.importArchive(text)}
           onExportReplay={() => ({ text: store.exportReplay(), reason: store.exportRefusalReason() })}
+          buildCommit={store.hostForCombat.buildCommit()}
           onImportReplay={(text) => store.importReplay(text)}
           onMotionChange={(value) => {
             setMotion(value);

@@ -898,7 +898,20 @@ export class RunStore {
       return null;
     }
     this.exportRefusal = null;
-    const text = this.host.readScript(len);
+    const raw = this.host.readScript(len);
+    // §426：把**构建的 commit** 拼进头部第 5 格（`RDR1,S,seed,asc,pin,commit`）。
+    //
+    // 为什么在 JS 侧拼而不是烧进 wasm：`web-package` 闸门要求 `web/rd_wasm.wasm` 与重编
+    // **逐字节相同**，而把 sha 编进二进制会让它每次提交后都变。内核只负责**容忍**这一格。
+    // `A` 头（从档案恢复）不动 —— 那一格是整份档案的文本，拼上去就改坏了。
+    const commit = this.host.buildCommit();
+    const text =
+      commit && commit !== "unknown" && raw.startsWith("RDR1,S,")
+        ? (() => {
+            const end = raw.indexOf(";");
+            return end < 0 ? raw : `${raw.slice(0, end)},${commit}${raw.slice(end)}`;
+          })()
+        : raw;
     this.note(`导出回放：${len} 字节`, "good");
     this.refresh();
     return text;
