@@ -6456,13 +6456,16 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
             // §416：战斗内的两步 —— 按 `(手牌槽, 目标槽)` 在**当前**动作表里找回那条动作，
             // 走同一个 `rd_env_step`（拒绝与接受都由它自己决定），再比对第 5 列的战斗哈希。
             K_PLAY | K_END_TURN => {
-                let index = if kind == K_PLAY {
+                // ⚠️ §429：这个变量是**动作表下标**，不是记录下标。它原来叫 `index`，把外围
+                // 循环的记录下标**遮蔽**了 —— 于是分叉提示写成"第 <动作下标+1> 步分叉（前 <真实
+                // 记录数> 步一致）"，两个数字对不上（实测：`checked=96` 而 `step=7`）。
+                let action_index = if kind == K_PLAY {
                     crate::env_action_index_for_play(a, b)
                 } else {
                     crate::env_action_index_for_end_turn()
                 };
                 let before = crate::slot().as_ref().and_then(|f| {
-                    let action = f.actions.get(index as usize)?;
+                    let action = f.actions.get(action_index as usize)?;
                     let hero = rd_core::state::CombatantId::new("hero").ok()?;
                     let strength: i32 = f
                         .state
@@ -6494,7 +6497,7 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
                         energy,
                     ))
                 });
-                let code = crate::rd_env_step(index);
+                let code = crate::rd_env_step(action_index);
                 if std::env::var("RD_TRACE_REPLAY").is_ok() {
                     let beats = crate::slot()
                         .as_ref()
@@ -6511,7 +6514,7 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
                         })
                         .unwrap_or_default();
                     println!(
-                        "  [step {index}] → {code} action={before:?} beats={beats} {detail:?}"
+                        "  [rec {index}] action_index={action_index} → {code} action={before:?} beats={beats} {detail:?}"
                     );
                 }
                 if !payload.is_empty() {
@@ -10732,6 +10735,70 @@ mod tests {
         );
         let problems = crate::slot().as_ref().map(|f| f.problems.clone()).unwrap_or_default();
         assert!(problems.is_empty(), "no swallowed step error: {problems:?}");
+    }
+
+    /// §429：回放分叉必须报**记录下标**，不是动作表下标。
+    ///
+    /// 现场是玩家那份脚本：「第 7 步分叉（前 96 步一致）」—— 两个数字自相矛盾。根因是
+    /// `K_PLAY` 分支里 `let index = env_action_index_for_play(..)` **遮蔽**了循环的记录下标，
+    /// 于是报出去的是"动作表里的第几条"+1。
+    ///
+    /// 判据：把某一条 `play` 记录的战斗哈希篡掉 ⇒ `diverged == 那条记录的序号`、
+    /// `checked == 它前面已经对上的条数`。
+    #[test]
+    fn a_divergence_reports_the_record_index() {
+        assert_eq!(rd_run_start(11, 0), 0, "开一局");
+        for slot in 0..6 {
+            if rd_run_choose_start(slot) == 0 {
+                break;
+            }
+        }
+        assert!(rd_run_action_count() > 0, "地图上有可达节点");
+        assert_eq!(rd_run_step(0), 0, "走一格");
+        assert_eq!(rd_run_begin_node(), 0, "结算这一格");
+        assert_eq!(rd_run_fight_begin(), 0, "进战斗");
+        let index = (0..crate::rd_env_action_count())
+            .find(|i| crate::rd_env_action_kind(*i) == 0)
+            .expect("a playable card");
+        assert_eq!(crate::rd_env_step(index), 0, "出一张牌");
+
+        let script = script_text_now();
+        let pieces: Vec<&str> = script.trim().split(';').filter(|p| !p.trim().is_empty()).collect();
+        // ⚠️ `pieces[0]` 是**头部**（`RDR1,S,…`），记录从 `pieces[1]` 开始 ——
+        // 回放侧的记录下标也是从 0 数记录，所以这里要跳过头部。
+        let records = &pieces[1..];
+        // 第一条 `play` 记录（0 基）—— 它就是"要篡"的那一条
+        let play_at = records
+            .iter()
+            .position(|record| record.starts_with("play,"))
+            .expect("the script has a play record");
+        // 把它的第 5 列（战斗哈希）改成假值
+        let mut fields: Vec<String> = records[play_at].split(',').map(|s| s.to_string()).collect();
+        assert!(fields.len() >= 5, "play 记录有 5 列: {}", records[play_at]);
+        fields[4] = "deadbeefdeadbeef".to_string();
+        let tampered = fields.join(",");
+        let mut tampered_script = std::format!("{};", pieces[0]);
+        tampered_script.push_str(&records[..play_at].join(";"));
+        if !tampered_script.is_empty() {
+            tampered_script.push(';');
+        }
+        tampered_script.push_str(&tampered);
+        tampered_script.push(';');
+
+        let code = unsafe {
+            rd_run_replay_from(tampered_script.as_ptr(), tampered_script.len() as i32)
+        };
+        let diverged = rd_run_replay_diverged();
+        let checked = rd_run_replay_checked();
+        assert_eq!(
+            code,
+            (play_at + 1) as i32,
+            "返回值必须是**记录**序号（{}），不是动作下标（{}）",
+            play_at + 1,
+            index
+        );
+        assert_eq!(diverged, (play_at + 1) as i32, "报的分叉步数也是记录序号");
+        assert_eq!(checked, play_at as i32, "前面已对上的条数 = 记录序号 - 1");
     }
 
     #[test]

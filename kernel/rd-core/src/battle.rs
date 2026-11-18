@@ -400,6 +400,12 @@ impl StepCause {
             // the family came out as `Script` and the code as `Capacity`, so the message said
             // `StepThrew(Script:Capacity)` -- true and useless. The container is right there.
             BattleError::Play(crate::play::PlayError::Capacity(failure)) => Some(failure),
+            // §429：**节目里**抛的容量错误被 `PlayError::Effect` 包了一层，原来落在 `_ => None`
+            // ⇒ 报 `StepThrew(Script:Effect)`，说不出是哪个容器满了。
+            // 实测（玩家报的"头槌没伤害"）：`ExecError::Capacity(Full(ChoiceOptions))` 走的就是这支。
+            BattleError::Play(crate::play::PlayError::Effect(
+                crate::exec::ExecError::Capacity(failure),
+            )) => Some(failure),
             _ => None,
         };
         match capacity {
@@ -555,7 +561,7 @@ pub fn play_code(error: &BattleError) -> u8 {
         PlayError::MissingResource { .. } => 11,
         PlayError::Unaffordable { .. } => 12,
         PlayError::NegativePrintedCost { .. } => 13,
-        PlayError::Effect(_) => 14,
+        PlayError::Effect(_) => PLAY_CODE_EFFECT,
         PlayError::UnsupportedContent(_) => 15,
         PlayError::Capacity(_) => 16,
     }
@@ -587,6 +593,10 @@ pub fn play_code_name(code: u8) -> &'static str {
         _ => "none",
     }
 }
+
+/// `PlayError::Effect` 的线上代号。**具名**常量：同一个 14 出现在
+/// [`play_code_name`] 的 match 与 wasm 侧拼错误名的地方，写两遍必漂。
+pub const PLAY_CODE_EFFECT: u8 = 14;
 
 impl From<crate::state::CapacityError> for BattleError {
     fn from(e: crate::state::CapacityError) -> Self {

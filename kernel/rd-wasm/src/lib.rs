@@ -1289,6 +1289,54 @@ fn build_session_at_with(
 }
 
 /// A step whose error the shell swallowed, named by family (§152).
+/// §429：一步失败的**可读名字**。抽成纯函数是为了能单测 —— 这一段以前是内联的，
+/// 于是"节目里抛的容量错误说不出容器"这件事只能靠玩家报障才发现。
+///
+/// 三种形状（都由实测钉住）：
+/// * `StepThrew(Script:Entangled)` —— 节目家族 + 代号；
+/// * `StepThrew(Capacity:ChoiceOptions)` —— 直接的容量错误（`PlayError::Capacity`）；
+/// * `StepThrew(Script:Effect:ChoiceOptions)` —— **节目里**抛的容量错误（`PlayError::Effect`）。
+fn step_problem_name(
+    problem: rd_core::battle::Problem,
+    cause: rd_core::battle::StepCause,
+    container_code: u8,
+    step_code: u8,
+) -> std::string::String {
+    use rd_core::battle::Problem as P;
+    if problem != P::StepThrew {
+        return problem.wire_name().to_string();
+    }
+    let cause_name = cause.wire_name();
+    if container_code != 0 {
+        let container = rd_core::state::Container::name_of(container_code);
+        if container == "?" {
+            return "StepThrew(Capacity)".to_string();
+        }
+        if step_code == rd_core::battle::PLAY_CODE_EFFECT {
+            return std::format!(
+                "StepThrew({}:{}:{})",
+                cause_name,
+                rd_core::battle::play_code_name(step_code),
+                container
+            );
+        }
+        // §429：**直接格式化**，不再查静态表 —— 那张表漏一项（`ChoiceOptions` 就没有）
+        // 就会回落成 `StepThrew(Capacity)`，把最有用的那一半信息丢掉。
+        return std::format!("StepThrew(Capacity:{container})");
+    }
+    if cause_name.is_empty() {
+        return "StepThrew".to_string();
+    }
+    if step_code == 0 {
+        return step_cause_text(cause_name).to_string();
+    }
+    std::format!(
+        "StepThrew({}:{})",
+        cause_name,
+        rd_core::battle::play_code_name(step_code)
+    )
+}
+
 fn step_cause_text(cause: &str) -> &'static str {
     match cause {
         "Script" => "StepThrew(Script)",
@@ -1304,36 +1352,6 @@ fn step_cause_text(cause: &str) -> &'static str {
 /// The names come from `state::Container::name_of` (one table, in the kernel); this function only
 /// turns one into a `&'static str`, because `Session::problems` is a `Vec<&'static str>` and cannot
 /// hold a formatted string.
-fn capacity_problem_text(container: &str) -> &'static str {
-    match container {
-        "TurnOrder" => "StepThrew(Capacity:TurnOrder)",
-        "Combatants" => "StepThrew(Capacity:Combatants)",
-        "CardZones" => "StepThrew(Capacity:CardZones)",
-        "CardInstances" => "StepThrew(Capacity:CardInstances)",
-        "CardsInZone" => "StepThrew(Capacity:CardsInZone)",
-        "GlobalStatuses" => "StepThrew(Capacity:GlobalStatuses)",
-        "Statuses" => "StepThrew(Capacity:Statuses)",
-        "Resources" => "StepThrew(Capacity:Resources)",
-        "DefensivePools" => "StepThrew(Capacity:DefensivePools)",
-        "Counters" => "StepThrew(Capacity:Counters)",
-        "Tags" => "StepThrew(Capacity:Tags)",
-        "Marks" => "StepThrew(Capacity:Marks)",
-        "MarkCounters" => "StepThrew(Capacity:MarkCounters)",
-        "TemporaryRules" => "StepThrew(Capacity:TemporaryRules)",
-        "PendingEffects" => "StepThrew(Capacity:PendingEffects)",
-        "PendingEffectChains" => "StepThrew(Capacity:PendingEffectChains)",
-        "PendingEffectOwners" => "StepThrew(Capacity:PendingEffectOwners)",
-        "PendingEvents" => "StepThrew(Capacity:PendingEvents)",
-        "PendingEventChains" => "StepThrew(Capacity:PendingEventChains)",
-        "PendingContinuations" => "StepThrew(Capacity:PendingContinuations)",
-        "Chains" => "StepThrew(Capacity:Chains)",
-        "EventIdList" => "StepThrew(Capacity:EventIdList)",
-        "ProgramFrames" => "StepThrew(Capacity:ProgramFrames)",
-        "ProgramNodeSlots" => "StepThrew(Capacity:ProgramNodeSlots)",
-        "ProgramLoops" => "StepThrew(Capacity:ProgramLoops)",
-        _ => "StepThrew(Capacity)",
-    }
-}
 
 impl Session {
     /// Refresh the observation snapshot and the action table. Called after every state change.
@@ -1975,35 +1993,14 @@ impl Session {
                 // container, but a **play** that fills one reports the family `Script` and the code
                 // `Capacity` -- so the container name has to follow the *code*, not the family.
                 let container_code = out.step_capacity.get(index).copied().unwrap_or(0);
-                let name: String = if *problem == rd_core::battle::Problem::StepThrew
-                    && container_code != 0
-                {
-                    let container = rd_core::state::Container::name_of(container_code);
-                    if container == "?" {
-                        "StepThrew(Capacity)".to_string()
-                    } else {
-                        // The page reads this string; the container name is the actionable half.
-                        capacity_problem_text(container).to_string()
-                    }
-                } else if *problem == rd_core::battle::Problem::StepThrew && !cause_name.is_empty() {
-                    // §199: `Script` means `BattleError::Play(_)`/`Deck(_)` -- and under one family
-                    // name sit `Refused(Unplayable)` and `Unaffordable { need, have }`, which are
-                    // different bugs. The code is already in `step_codes`; spending it here is what
-                    // turns `StepThrew(Script)` into `StepThrew(Script:Entangled)`.
-                    let code = out.step_codes.get(index).copied().unwrap_or(0);
-                    if code == 0 {
-                        step_cause_text(cause_name).to_string()
-                    } else {
-                        format!(
-                            "{}({}:{})",
-                            "StepThrew",
-                            cause_name,
-                            rd_core::battle::play_code_name(code)
-                        )
-                    }
-                } else {
-                    problem.wire_name().to_string()
-                };
+                // §429：代号要在这个分支**之前**读 —— 拼"家族:代号:容器"时要用它。
+                let step_code = out.step_codes.get(index).copied().unwrap_or(0);
+                let name = step_problem_name(
+                    *problem,
+                    cause,
+                    container_code,
+                    step_code,
+                );
                 self.problems.push(name);
             }
         }
@@ -5285,6 +5282,47 @@ mod tests {
             block() >= 30,
             "Twin Slam must gain 30 block (before={before}, after={})",
             block()
+        );
+    }
+
+    /// §429：一步失败的**可读名字**（三种形状都要对）。
+    #[test]
+    fn a_step_failure_names_its_family_code_and_container() {
+        use rd_core::battle::{Problem, StepCause};
+        use rd_core::state::{CapacityError, Container};
+
+        // ① 直接的容量错误：`StepThrew(Capacity:ChoiceOptions)`
+        assert_eq!(
+            super::step_problem_name(
+                Problem::StepThrew,
+                StepCause::Capacity,
+                Container::ChoiceOptions.code(),
+                0
+            ),
+            "StepThrew(Capacity:ChoiceOptions)"
+        );
+
+        // ② **节目里**抛的容量错误：家族 + 代号 + 容器三样齐全（§429 修的就是这一条）
+        assert_eq!(
+            super::step_problem_name(
+                Problem::StepThrew,
+                StepCause::Script,
+                Container::ChoiceOptions.code(),
+                rd_core::battle::PLAY_CODE_EFFECT
+            ),
+            "StepThrew(Script:Effect:ChoiceOptions)"
+        );
+
+        // ③ 非容量错误保持原样（家族 + 代号）
+        let entangled = rd_core::battle::PLAY_CODE_EFFECT + 4; // 18 = Refused(Entangled)
+        assert_eq!(
+            super::step_problem_name(Problem::StepThrew, StepCause::Script, 0, entangled),
+            "StepThrew(Script:Refused(Entangled))"
+        );
+        // ④ 只有家族（没有代号）时不下假的代号
+        assert_eq!(
+            super::step_problem_name(Problem::StepThrew, StepCause::Script, 0, 0),
+            "StepThrew(Script)"
         );
     }
 
