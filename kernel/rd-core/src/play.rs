@@ -636,7 +636,7 @@ pub fn play_card(
     req: &PlayRequest,
 ) -> Result<PlayReport, PlayError> {
     let plan = plan_play(state, content, req)?;
-    let (mut report, _frame) = apply_plan(state, &plan, Face::Strict)?;
+    let (mut report, _frame) = apply_plan(state, content, &plan, Face::Strict)?;
     // `CombatCardPlayProcessor.PlayCard` 在 `EnqueueCardPlayEffects` 之后**自己排空**
     // （`Cards/CardPlay.cs:106-108`）⇒ 严格面必须在这里把节目跑完（终态回调在排空里跑）。
     //
@@ -681,7 +681,7 @@ fn play_card_queued(
     req: &PlayRequest,
 ) -> Result<PlayReport, PlayError> {
     match plan_play(state, content, req) {
-        Ok(plan) => apply_plan(state, &plan, Face::Queued).map(|(report, _)| report),
+        Ok(plan) => apply_plan(state, content, &plan, Face::Queued).map(|(report, _)| report),
         Err(error) => {
             // ⚠️ **被拒的那次出牌也发一个链号**（2026-10-19 逐卡对拍实测）。
             //
@@ -977,6 +977,7 @@ fn plan_play<'c>(
 /// ⇒ 各 +1。**批次 1 把这两笔写成无条件的 +1，所以那 2 格一直红。**
 fn apply_plan(
     state: &mut CombatState,
+    content: Option<&Content<'_>>,
     plan: &PlayPlan<'_>,
     face: Face,
 ) -> Result<(PlayReport, Option<ProgramExecutionSlot>), PlayError> {
@@ -998,7 +999,21 @@ fn apply_plan(
     });
     // 出牌的环境链到此结束（参考的 `using` 也在这里退出）。
     state.release_chain(play_chain);
-    let (mut report, _frame) = outcome?;
+    // §430：**节目中途抛错时，已经入队的效果先排空，再报错。**
+    //
+    // 玩家报的那次（「头槌没有让敌人减少生命」）就是这一条的另一半：节目是
+    // `sequence[dealDamage, chooseCards]`，`chooseCards` 抛错时伤害**已经入队**，
+    // 而 `?` 直接把错误带出去 ⇒ 那 9 点伤害永远不会结算，玩家看到的是"牌打了、什么都没发生"。
+    //
+    // 语义上这是正确的一半：**已经发生的效果不会因为后半段失败而消失**（参考的队列处理器
+    // 也是"入队即生效"，抛错只影响后面的节点）。
+    // `anchor: None` 是有意的：节目已经中止，没有活着的帧可以续跑，只排空**请求**。
+    // 排空自己出错时**不覆盖**原始错误 —— 原始错误才是"为什么这张牌坏了"的答案。
+    if let Err(error) = outcome {
+        let _ = exec::drain(state, content, None);
+        return Err(error);
+    }
+    let (mut report, _frame) = outcome.expect("checked above");
     report.landed = landed_zone(state, plan);
     Ok((report, _frame))
 }
@@ -2794,6 +2809,78 @@ mod tests {
         state
     }
 
+    /// §430：**节目中途抛错时，已入队的效果先结算，再报错。**
+    ///
+    /// 玩家报的「头槌没有让敌人减少生命」有两半：前半是候选表装不下弃牌堆（§428 已修），
+    /// 后半是"抛错把已经入队的伤害一起丢掉了"。这一条测的是后半：把 `chooseCards.Max` 改成 0
+    /// （`Min` 仍是 1）⇒ `begin_choice` 抛错，而第一段 `dealDamage 9` 已经入队。
+    ///
+    /// 判据：`play_card` **返回 Err**（错误要报），**同时**敌人掉了 9 血（已发生的效果不许消失）。
+    #[test]
+    fn a_program_that_fails_after_dealing_damage_keeps_the_damage() {
+        // ⚠️ `core_image()` 是 **roguedeck** 那一份（本文件其他测试都用它）；`headbutt`
+        // 在 **sts** 包里，所以这里单独读 sts 的镜像。
+        let mut blob = {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../tools/contentc/packages/sts/out/content.sts.core.rdcf");
+            std::fs::read(&path).expect("sts core 镜像（先跑 python tools/contentc/build.py --package sts）")
+        };
+        // ① 定位 headbutt 的节目：`sequence[dealDamage, chooseCards]`
+        let choose_tid = {
+            let content = parse(&blob);
+            // ⚠️ `lookup_in` 只收**被跨引用**的 id（SEC_IDX 里那 15 条），CARD 行要用
+            // "扫行 + 比定义 id" 找（`definition_at` 就是为这个准备的）。
+            let rows = content.rows(Table::Card).count() as u32;
+            let card_index = (0..rows)
+                .find(|index| definition_at(&content, *index) == "headbutt")
+                .expect("headbutt 在镜像里");
+            let ir = Ir::new(&content);
+            let root = ir.card_program_root(card_index).expect("节目的根");
+            assert_eq!(root.kind_str(), Ok("node.sequence"), "headbutt 是 sequence");
+            let mut buf = [0u16; 8];
+            let count = root.term_list_field("Children", &mut buf).expect("Children");
+            assert_eq!(count, 2, "两段：伤害 + 挑牌");
+            let choose = NodeRef::new(&content, buf[1]);
+            assert_eq!(choose.kind_str(), Ok("node.chooseCards"), "第二段是 chooseCards");
+            buf[1]
+        };
+        // ② 把 `Max` 改成 0（`Min` 保持 1）⇒ `min > max`，`begin_choice` 抛 `Count`
+        {
+            let content = parse(&blob);
+            let at = field_slot_offset(&content, choose_tid, "Max");
+            patch16(&mut blob, at, 0);
+        }
+        let content = parse(&blob);
+        {
+            let choose = NodeRef::new(&content, choose_tid);
+            assert_eq!(choose.int_field("Max").expect("Max"), Some(0), "补丁生效");
+            assert_eq!(choose.int_field("Min").expect("Min"), Some(1), "Min 没被动");
+        }
+
+        // ③ 打这张牌
+        let mut state = arena();
+        // 弃牌堆里先放一张（让 `chooseCards` 有候选，候选数 >= Min）
+        give_card(&mut state, "enemy_a", CardZone::DiscardPile, "filler_1", "defend");
+        give_card(&mut state, "hero", CardZone::Hand, "headbutt_1", "headbutt");
+        let hp_before = state.combatant(&cid("enemy_a")).expect("enemy").health_current;
+
+        let outcome = crate::play::play_card(
+            &mut state,
+            Some(&content),
+            &request("headbutt_1", Some("enemy_a")),
+        );
+        assert!(
+            outcome.is_err(),
+            "节目必须抛错（`Max=0` 而 `Min=1`）：{outcome:?}"
+        );
+        let hp_after = state.combatant(&cid("enemy_a")).expect("enemy").health_current;
+        assert_eq!(
+            hp_before - hp_after,
+            9,
+            "已经入队的 9 点伤害必须结算（§430：抛错只管后面的节点，不管已经排队的）"
+        );
+    }
+
     fn give_card(state: &mut CombatState, who: &str, zone: CardZone, instance: &str, definition: &str) {
         let card = CardInstance::new(
             CardInstanceId::new(instance).unwrap(),
@@ -4187,7 +4274,8 @@ mod tests {
         let (mut state, plan) = plan_for(&content, "card_h1", "paper_cut");
 
         state.result = CombatResult::Victory; // ← `SetResult` 取消在飞帧（`CombatState.cs:358-359`）
-        let (report, _) = apply_plan(&mut state, &plan, Face::Queued).expect("Cancelled 不是错误");
+        let (report, _) = apply_plan(&mut state, Some(&content), &plan, Face::Queued)
+            .expect("Cancelled 不是错误");
 
         assert!(report.played, "牌**已经打出去了**（费用付了、CardPlayed 也 fire 了）");
         assert_eq!(report.landed, None, "§5.2 Cancelled：`landed` 必须是 None");
@@ -4213,7 +4301,8 @@ mod tests {
         let (mut state, plan) = plan_for(&content, "card_h1", "paper_cut");
         assert_eq!(state.result, CombatResult::Ongoing, "默认就是进行中");
 
-        let (report, _) = apply_plan(&mut state, &plan, Face::Queued).expect("Completed 不是错误");
+        let (report, _) = apply_plan(&mut state, Some(&content), &plan, Face::Queued)
+            .expect("Completed 不是错误");
         // 请求面的落区发生在**排空**里（`onTerminal` 入队的那条 `MoveCardToZone`）⇒ 这里替
         // `battle.rs` 的角色调一次排空（`ScenarioRunner` 在出牌之后也是这么做的）。
         exec::drain(&mut state, Some(&content), plan.program).expect("排空");
