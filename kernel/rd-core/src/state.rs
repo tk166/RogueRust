@@ -1695,6 +1695,16 @@ pub fn upgraded_id(definition: &str) -> Option<CardDefinitionId> {
 /// 而"三"写在三处的常量迟早只有一个被改）。
 pub const MAX_CHOICE_OFFERED: usize = 8;
 
+/// 一次"从牌区挑牌"问句最多列几个候选 —— **必须 ≥ 牌区容量**。
+///
+/// 玩家报的「头槌没有让敌人减少生命」就是这一格：`headbutt` 的第二段是"从**弃牌堆**挑一张
+/// 放到抽牌堆顶"，而候选表原来是 8 ⇒ 弃牌堆一超过 8 张，`begin_choice` 就
+/// `Capacity(Full(ChoiceOptions))`，整个节目中断 —— 而它的**第一段伤害已经入队但还没结算**，
+/// 于是"牌打了、能量扣了、敌人没掉血"（实测 `StepThrew(Script:Effect)`）。
+///
+/// 容量取 `MAX_CARDS_PER_ZONE`：牌区能放多少张，问句就得能列多少张，否则"能摆进去却选不出来"。
+pub const MAX_CHOICE_CANDIDATES: usize = MAX_CARDS_PER_ZONE;
+
 /// 一次待决的选牌：玩家（或任何战斗员）**必须**先回答它，才能继续（§161.3）。
 ///
 /// # 为什么这是一个状态，而不是一个 UI 回调
@@ -1736,7 +1746,7 @@ pub struct PendingChoice {
     ///
     /// 空 = 不过滤（Elixir / Gambler's Brew / Liquid Memories 的老问句，逐字不变 ——
     /// 这也是加它**不动任何基线**的原因）。`begin_choice` 校验每一项**现在真的在来源牌区里**。
-    pub candidates: Bounded<CardInstanceId, MAX_CHOICE_OFFERED>,
+    pub candidates: Bounded<CardInstanceId, MAX_CHOICE_CANDIDATES>,
 }
 
 /// 选牌的**来源**。

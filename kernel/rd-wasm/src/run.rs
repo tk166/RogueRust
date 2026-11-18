@@ -6461,7 +6461,59 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
                 } else {
                     crate::env_action_index_for_end_turn()
                 };
-                let _ = crate::rd_env_step(index);
+                let before = crate::slot().as_ref().and_then(|f| {
+                    let action = f.actions.get(index as usize)?;
+                    let hero = rd_core::state::CombatantId::new("hero").ok()?;
+                    let strength: i32 = f
+                        .state
+                        .combatant(&hero)
+                        .map(|c| {
+                            c.statuses()
+                                .iter()
+                                .filter(|s| s.definition_id.as_str() == "standard.strength")
+                                .map(|s| s.stacks)
+                                .sum()
+                        })
+                        .unwrap_or(-1);
+                    let energy = f
+                        .state
+                        .combatant(&hero)
+                        .and_then(|c| {
+                            c.resources()
+                                .iter()
+                                .find(|r| r.key.as_str() == "standard.energy")
+                                .map(|r| r.pool.current)
+                        })
+                        .unwrap_or(-1);
+                    Some((
+                        action.kind,
+                        action.arg0,
+                        action.arg1,
+                        f.hand_defs.get(action.arg0 as usize).cloned().unwrap_or_default(),
+                        strength,
+                        energy,
+                    ))
+                });
+                let code = crate::rd_env_step(index);
+                if std::env::var("RD_TRACE_REPLAY").is_ok() {
+                    let beats = crate::slot()
+                        .as_ref()
+                        .map(|f| f.state.beats().len())
+                        .unwrap_or(0);
+                    let detail: Vec<String> = crate::slot()
+                        .as_ref()
+                        .map(|f| {
+                            f.state
+                                .beats()
+                                .iter()
+                                .map(|b| format!("k{}a{}b{}c{}", b.kind as u8, b.a, b.b, b.c))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    println!(
+                        "  [step {index}] → {code} action={before:?} beats={beats} {detail:?}"
+                    );
+                }
                 if !payload.is_empty() {
                     let want_fight = u64::from_str_radix(payload, 16).ok();
                     let now_fight = combat_full_hash_prefix();
@@ -6531,6 +6583,12 @@ pub unsafe extern "C" fn rd_run_replay_from(ptr: *const u8, len: i32) -> i32 {
                 return -2;
             }
         };
+        if std::env::var("RD_TRACE_REPLAY").is_ok() {
+            println!(
+                "  [rec {index}] kind={kind} want={want:016x} now={now:016x} {}",
+                if now == want { "ok" } else { "DIFF" }
+            );
+        }
         if now != want {
             session_clear_replay(checked, (index + 1) as i32);
             set_error(&std::format!(
@@ -10608,6 +10666,72 @@ mod tests {
         let old = std::format!("RDR1,S,7,0,{};", super::content_pin_text());
         let code = unsafe { rd_run_replay_from(old.as_ptr(), old.len() as i32) };
         assert_eq!(code, 0, "4 格头的旧脚本必须仍然能回放（{}）", run_error_text());
+    }
+
+    /// §428：**弃牌堆大于"候选表容量"时，头槌必须仍然造成伤害并开问句**。
+    ///
+    /// 玩家报的「头槌没有让敌人减少生命」：`headbutt` = 9 伤害 + "从弃牌堆挑一张放到抽牌堆顶"。
+    /// 候选表原来是 **8** 格，弃牌堆一超过 8 张，`begin_choice` 就
+    /// `Capacity(Full(ChoiceOptions))`，整个节目中断 —— 而**伤害已经入队但还没结算**，
+    /// 于是"牌打了、能量扣了、敌人没掉血"（`StepThrew(Script:Effect)`）。
+    ///
+    /// 判据：把弃牌堆堆到 > 8 张之后打头槌 ⇒ 敌人掉 9 血 **且** 问句打开。
+    #[test]
+    fn a_card_question_over_a_large_pile_still_resolves() {
+        // 牌组要够厚：只有 10 张时，第二回合会把弃牌堆**洗回**抽牌堆（弃牌堆回到 0）。
+        static DECK: [crate::DeckEntry<'static>; 2] = [
+            crate::DeckEntry { card: "headbutt", count: 10 },
+            crate::DeckEntry { card: "strike", count: 20 },
+        ];
+        let session = crate::build_session_at(7, "enc_three_sentries", 200, Some(&DECK), 0, 0)
+            .expect("the sentries build");
+        crate::install_session(session);
+        let hero = rd_core::state::CombatantId::new("hero").expect("hero");
+        let target = rd_core::state::CombatantId::new("sentry_1").expect("sentry");
+        let hp = || {
+            crate::slot()
+                .as_ref()
+                .and_then(|f| f.state.combatant(&target))
+                .map(|c| c.health_current)
+                .unwrap_or(-1)
+        };
+        let discard = || {
+            crate::slot()
+                .as_ref()
+                .and_then(|f| f.state.card_zones(&hero))
+                .map(|z| z.count(rd_core::state::CardZone::DiscardPile))
+                .unwrap_or(0)
+        };
+        // 结束两个回合：每回合把手牌丢进弃牌堆（弃牌堆就超过 8 张了）。
+        for _ in 0..2 {
+            let end = (0..crate::rd_env_action_count())
+                .find(|i| crate::rd_env_action_kind(*i) == 1)
+                .unwrap_or(-1);
+            assert_eq!(crate::rd_env_step(end), 0, "end turn");
+        }
+        assert!(
+            discard() > 8,
+            "the fixture needs a discard pile larger than the old 8-slot candidate table: {}",
+            discard()
+        );
+
+        let index = (0..crate::rd_env_action_count())
+            .find(|i| crate::rd_env_action_kind(*i) == 0 && crate::rd_env_action_arg(*i, 1) == 0)
+            .expect("headbutt is playable");
+        let before = hp();
+        assert_eq!(crate::rd_env_step(index), 0, "headbutt resolves");
+        assert_eq!(
+            hp(),
+            before - 9,
+            "headbutt must deal its 9 damage even when the discard pile is large"
+        );
+        assert_eq!(
+            crate::rd_env_choice_pending(),
+            1,
+            "and it must still ask which card goes back on top"
+        );
+        let problems = crate::slot().as_ref().map(|f| f.problems.clone()).unwrap_or_default();
+        assert!(problems.is_empty(), "no swallowed step error: {problems:?}");
     }
 
     #[test]
