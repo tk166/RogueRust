@@ -28325,3 +28325,24 @@ EndOneTurn → { select_action → EnemyActs → EndOneTurn } 直到席位回到
 
 **还欠**：`exec::drain` 仍没有**链过滤**（排空的是整个效果队列）；出错时队列里通常只有这一拍
 排的东西，但"同一帧多条来源排队"一旦出现，这里要先排空再分账。
+
+
+## §436（F5 的最后一条）：抛错后相位停在 `WaitingToStartTurn` —— 规格如此，修补必要且充分
+
+F5 的第四块膏药是产品侧那句"抛错后相位可能停在 `WaitingToStartTurn`，先 `start_first_turn` 再
+`EndOneTurn`"。这一条**不需要改内核**：`end_current_turn` 第一件事就是
+`state.turn_phase = WaitingToStartTurn`（参考 `MarkTurnEnded`，`CombatState.cs:332-338` 同一处），
+**之后**才跑四个钩子 ⇒ 任何钩子抛错都会留下这个相位，而席位可能已经推进过。要让"抛错也算回合
+已开始"，就得把相位提交挪到钩子**之后** —— 那是**偏离参考**，所以内核不动。
+
+两条内核判据（`turn.rs`，各带负控）：
+
+| 判据 | 反证 |
+|---|---|
+| `a_thrown_turn_end_leaves_a_phase_that_can_only_be_started_not_ended_again`：钩子抛错 ⇒ 相位 `WaitingToStartTurn`；再 End ⇒ `NotInProgress`（**响亮拒绝**）；Start ⇒ Ok；之后 End 正常 | 把相位提交挪到钩子之后 ⇒ 相位断言当场红（实测） |
+| `a_thrown_round_boundary_hands_the_seat_over_while_the_phase_says_not_started`：席位已换人而相位仍是 `WaitingToStartTurn`（产品那句话的现场）⇒ Start 之后正常 | 同上 |
+
+⇒ 产品的 `start_first_turn` 修补**必要**（因为 End 会拒绝）且**充分**（Start 之后一切正常），
+而内核这边**不需要**任何"自愈"。F5 的四个膏药到此全部有判据（§411 目标 / §432 药水目标 /
+§435 抛错排空 / §436 相位）。
+
