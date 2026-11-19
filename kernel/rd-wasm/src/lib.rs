@@ -1750,6 +1750,21 @@ impl Session {
         out
     }
 
+    /// 第一个**活着的**敌人（名册顺序，即观察向量用的那个槽位顺序）。
+    ///
+    /// §432：这是"给自动打出的牌挑目标"唯一许可的入口。旧写法读 `plan.enemies`（开战时的
+    /// **静态**名单），而 Slime Boss 分裂之后：Boss 已经倒下、分裂出来的孩子不在那张表里
+    /// ⇒ 一个目标都选不出来 ⇒ 攻击药水（`combat_autoplay_top`）打出的牌**打空**。
+    /// 形状与 §411（出牌目标）／§418（结束回合的跳数上限）**完全一样**，只是那一处没跟着改。
+    ///
+    /// 确定性：名册顺序稳定 ⇒ 同一 seed 的回放打同一只。与参考"随机挑一只活着的"有意不同
+    /// （§182），这条差异是为了可回放。
+    fn first_living_enemy(&self) -> Option<CombatantId> {
+        self.alive_enemy_slots()
+            .first()
+            .and_then(|slot| self.combatant_at_slot(*slot as i32))
+    }
+
     /// The full vector (`rd_env_observe_len()` slots — 148 today). Unoccupied slots are `-1`,
     /// not `0` (`env-abi.md` §4: 0 is a real value — "0 block", "0 stacks" — so it cannot mean
     /// "absent").
@@ -5062,6 +5077,62 @@ mod tests {
     /// §421：**真实战斗里的链只到 (M) 为止**：Boss → 2×L → 4×M，然后停。
     ///
     /// 玩家的原话：「史莱姆老大能够分裂，但是分裂出来的大史莱姆不分裂」。修完之后这条从
+    /// §432：自动打出的牌（攻击药水 `combat_autoplay_top`）挑目标必须读**活的**名册。
+    ///
+    /// 反例是真实的：`plan.enemies` 是**开战那一刻**的静态名单。Slime Boss 分裂之后 Boss 已经
+    /// 倒下、两只 L 不在那张表里 ⇒ 旧写法一个活着的都找不到 ⇒ `target = None` ⇒ 药水打出去的
+    /// 攻击牌打空（玩家看到的就是"用了攻击药水，敌人一点血都没掉"）。
+    ///
+    /// 这条判据**两半都要有**：新选择器给出活着的目标，旧写法在同一状态下给出 `None`。
+    /// 只有前一半的话，"两半恰好都空"会让它永远绿（§430 记的那种假绿）。
+    #[test]
+    fn an_autoplay_target_comes_from_the_living_roster_not_the_opening_lineup() {
+        static DECK: [DeckEntry<'static>; 1] = [DeckEntry { card: "strike", count: 10 }];
+        let mut session = build_session_at(7, "enc_slime_boss", 200, Some(&DECK), 0, 0)
+            .expect("the slime boss builds");
+        let boss = rd_core::state::CombatantId::new("slime_boss").expect("boss");
+
+        // 让 Boss 在自己回合打出 Split（与 `the_slime_chain_stops_at_medium_in_a_real_fight`
+        // 同一手法：把血压到分裂阈值之下，再走真实回合）。
+        session.state.combatant_mut(&boss).expect("boss").health_current = 60;
+        session.state.current_round = 2;
+        session.reobserve_after_external_change();
+        session.step_end_turn().expect("the boss splits");
+
+        // ① 新选择器：**活着的**、分裂出来的那一只。
+        let picked = session
+            .first_living_enemy()
+            .expect("分裂之后场上还有活着的敌人");
+        let picked_state = session.state.combatant(&picked).expect("the picked enemy exists");
+        assert_eq!(
+            picked_state.lifecycle_state,
+            rd_core::state::CombatantLifecycleState::Alive,
+            "挑出来的必须真的活着：{picked:?}"
+        );
+        assert_ne!(
+            picked.as_str(),
+            "slime_boss",
+            "Boss 分裂后自己已经倒下，不许再挑它：{picked:?}"
+        );
+
+        // ② 负控：旧写法在同一状态下**选不出**目标（否则这条闸门测的不是那个 bug）。
+        let legacy = session
+            .plan
+            .enemies
+            .iter()
+            .find(|enemy| {
+                rd_core::state::CombatantId::new(enemy.id)
+                    .ok()
+                    .and_then(|cid| session.state.combatant(&cid))
+                    .is_some_and(|c| c.health_current > 0)
+            })
+            .map(|enemy| enemy.id);
+        assert!(
+            legacy.is_none(),
+            "旧写法（`plan.enemies`）必须在这里选不出目标，否则 §432 的修复没有被验证：{legacy:?}"
+        );
+    }
+
     /// `enc_slime_boss` 真开一局，用**真实伤害**（`resolve_damage` + 宿主的触发器队列）把每一级
     /// 打到半血，逐级断言"下一代出现了，而且带着自己的下一级状态"。
     ///

@@ -3724,19 +3724,13 @@ fn use_potion_impl(slot: i32, target: i32) -> i32 {
                         let _ = card.set_mark_counter(key, 0);
                     }
                 }
-                // StS picks a random living enemy; ours is the first one, so a replay of the same
-                // seed plays at the same target (see the module note in `port-plan.md` §182).
-                let target = (0..session.plan.enemies.len())
-                    .find(|index| {
-                        let id = session.plan.enemies[*index].id;
-                        rd_core::state::CombatantId::new(id)
-                            .ok()
-                            .and_then(|cid| session.state.combatant(&cid))
-                            .is_some_and(|c| c.health_current > 0)
-                    })
-                    .and_then(|index| {
-                        rd_core::state::CombatantId::new(session.plan.enemies[index].id).ok()
-                    });
+                // StS picks a random living enemy; ours is the first living one in roster order,
+                // so a replay of the same seed plays at the same target (§182).
+                //
+                // §432：读**活的**名册（`Session::first_living_enemy`）—— 不是开战时的
+                // `plan.enemies`。旧写法在 Slime Boss 分裂之后选不出任何目标（Boss 已倒下、
+                // 孩子不在那张表里）⇒ 攻击药水打出的牌**打空**。与 §411/§418 同一形状。
+                let target = session.first_living_enemy();
                 let request = rd_core::play::PlayRequest::new(hero.clone(), instance, target);
                 match rd_core::play::play_card(&mut session.state, Some(image), &request) {
                     Ok(_) => {}

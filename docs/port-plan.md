@@ -28240,3 +28240,19 @@ if let Err(error) = outcome {
   但那时节目帧还活着，排空可能续到它的续延，顺序要重排；
   ② 明确"抛错 ⇒ 这个节目排队的东西全部作废"，并把这条写进规格。
   这是规格决定，不是 bug 修复，所以本轮**没有动**它（代码恢复原样，只留这份实测）。
+
+## §432 攻击药水的目标读的是开战静态名单（同 §411/§418 的形状）
+
+`combat_autoplay_top` 用 `plan.enemies` 找"第一只活着的敌人"。Slime Boss 分裂之后 Boss 已倒下、
+两只 L/M 不在那张表里 ⇒ 一个都找不到 ⇒ `target = None` ⇒ 药水打出的攻击牌**打空**。
+修法：`Session::first_living_enemy()`（走 `alive_enemy_slots` + `combatant_at_slot`，§411 的唯一入口）。
+
+闸门 `an_autoplay_target_comes_from_the_living_roster_not_the_opening_lineup` 两半：
+新选择器给出活着的非 Boss 敌人；**负控**断言旧写法在同一状态下选不出目标（否则测不到这个 bug）。
+判据：`grep -rn first_living_enemy kernel/` 恰好 2 处引用（定义 + 这一处调用）。
+
+**顺带产出**：`docs/vibe/review-strategy-machine.md` —— 五层状态机通读 + 15 条不变量 × 守它的判据
++ 6 条发现（F3 `derived_step` 静默碰撞、F4 内核测试与产品序列分叉、F5 胶水层四处膏药、F6 队列两个入口）。
+
+§431 的规格落点也在本轮：`docs/spec/effect-program-ir.md` §5.6.1 —— 抛错时**已入队**的效果作废
+（实测三拍 70→70→70），出牌路径是唯一例外（§430）。
