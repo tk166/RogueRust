@@ -28376,3 +28376,38 @@ F5 的第四块膏药是产品侧那句"抛错后相位可能停在 `WaitingToSt
 "没有重复 Id"早在 §434 就更正为**错**）。任何"按内容 id 找状态对象"的地方都要问一句
 "第二个同名个体怎么办"。
 
+
+## §438 复查"观察弱点没加力量"：牌是对的（页面与条件同源），假象出在**回合中意图会翻转**
+
+`spot_weakness` 的效果是**条件性**的（"敌人意图是攻击才加 3 点力量"），所以判据不能是"打出去
+就该加"，只能是"**页面显示的意图** 与 **牌里那条条件** 一致"。两条路本来是分开写的：
+
+| 谁 | 走的路 |
+|---|---|
+| 页面（`Session::refresh_intents`） | `locate_enemy` + `select_action`，**外加**"召唤体按定义轮转"兜底 |
+| 牌（`expr.rs::intent.targetIntendsAttack`） | `locate_enemy` + `select_action`；`None ⇒ false`；`Err ⇒ 抛错`（牌什么都不做且没提示） |
+
+三条闸门（全绿）：
+
+1. `the_page_intent_and_the_card_condition_agree_in_every_encounter` —— 109 个遭遇 / 116 格，
+   0 分歧；
+2. `spot_weakness_pays_out_exactly_when_the_page_shows_an_attack` —— 每个（遭遇，敌人槽）**真打**
+   一张：页面说攻击 ⇒ **+3**，否则 **+0**，且不许有 `problems`（成对：`payouts>0` 且 `<checked`）；
+3. `spot_weakness_agrees_with_the_page_through_several_rounds` —— 每遭遇走 **3 轮**（敌人真的出手、
+   写 `last_move`/`prev_move`），**345 格**全部一致（页面/条件一致 + 付款增量正确）。
+
+⇒ **牌本身没有 bug。** 玩家"打出去没加力量"的真实机制是这两条之一：
+
+* 那一瞬间敌人意图**不是**攻击（如 Cultist 的 Incantation、Louse 的 Grow、Slaver 的 Entangle）；
+* **回合中意图会翻转**：意图是 `(state, content)` 的**纯函数**、每次问都重算（§2.4 fork 2），
+  而内容里 `intent.healthPercent` 出现 **3** 次（史莱姆王的"半血 ⇒ Split"就在其中）⇒ 玩家先打
+  一张伤害牌把敌人压过阈值，**它这一回合的"意图"当场就变了**（页面与牌**同时**变，所以两者仍然
+  一致）。这与 StS 的"招式在敌人回合末定下、直到它出手都不变"是**有意偏差**（`enemy-intent.md`
+  §2.4 fork 2）。
+
+⚠️ 本轮我自己的量法错了**三次**，每次都被判据自己抓出来（记下来，别再犯）：
+① 直接调 `step_end_turn` 却没 `reobserve()` ⇒ `intents` 是敌人出手前那一份（陈旧），
+   于是"页面说攻击、牌不付款"是假象；
+② 手牌槽会**移动**（每打一张后面的牌就顶上来）⇒ 硬打槽 0 会打到别的牌/空槽；
+③ `Spawn:false` 占位槽 / 没上场的组合槽给目标 ⇒ `CardNotPlayed`。
+
