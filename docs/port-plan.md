@@ -28275,3 +28275,25 @@ EndOneTurn → { select_action → EnemyActs → EndOneTurn } 直到席位回到
 **还欠**：只覆盖"一个回合里的分裂"；§418 的原现场（L → M 第二级，要两个回合）与"抛错后相位
 停在 `WaitingToStartTurn`"那条修补没有内核判据 —— 后者要等 §431 的语义落定。
 
+
+## §434（F3）：抽签步数的定义域响亮 + 两只同名个体不再同手
+
+**(a) 定义域。** `derived_step = round * 16 + slot` 原来用 `saturating_*`：`slot ≥ 16` 时
+`(round, 16)` 与 `(round + 1, 0)` 撞在同一个值上，两只怪永远同手，而数值测试看不出来。
+现在 `DERIVED_STEP_SLOTS = 16` 是**语义常量**（注释写明"不是容量"），由**编译期**断言
+`MAX_ENEMIES ≤ 16` 绑死（调大 `MAX_ENEMIES` ⇒ 编不过）；`derived_step` 返回 `Result`，
+`round < 1` / `slot ≥ 16` / 溢出都**响亮报错**，不再饱和。
+
+**(b) 同名个体。** 实测更正两条旧说法：26 个敌人带加权 `Choice`（不是 3 个），
+`enc_bronze_automaton` 的名单是 `[bronze_automaton, bronze_orb, bronze_orb]`（**同名两条**，
+所以模块头"同一遭遇内没有重复 Id"那句也是错的）。两只 Orb 解析到**同一个槽位** ⇒ 同一个
+`derived_step` ⇒ 带 `stasis_ready` 时每轮同手。
+修法：`twin_ordinal`（同定义的第几个，名册序）+ `twin_salted_seed`（只给第 2 个之后的个体换
+种子，`twin = 0` **逐位不变** ⇒ 旧回放与单只敌人的抽签一个字节都不动）。
+
+**为什么没做"第 n 个同名个体 → 第 n 个槽位"**：`<def>#<n>` 用的是**全局**计数器
+（`exec.rs` 的 `next_combatant_number`），`#3` 不代表"第 3 只 bronze_orb"。
+
+判据四条（两条负控）：域内单射 + 断言 `1*16+16 == 2*16+0`；越界/溢出拒绝 + 边界 `(64,15)` 仍可算；
+盐的算法（`twin=0` 原样）；**内容级**两只 Orb 64 轮至少分开一次（去掉盐 ⇒ 实测红）。
+

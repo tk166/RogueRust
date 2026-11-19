@@ -46,7 +46,7 @@
 | 药水 | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **合计** | 957 | 714 | 234 | 9 | 477 | 195 | 86 | 0 |
 
-扫描到的具名测试：**1273** 条；wiki dump：**45** 份（其中 52 只怪有 dump）。
+扫描到的具名测试：**1277** 条；wiki dump：**45** 份（其中 52 只怪有 dump）。
 
 事件：池里有 **39** 个位次、**36** 个不同 id（`golden_idol` / `ancient_forge` / `purification_shrine` 跨幕复用）。
 
@@ -64,7 +64,7 @@
 | blue_slaver | yes | the_five_elite_encounters_match_the_wiki_numbers, the_act_one_hard_pool_encounters_match_the_wiki_numbers …(+2) | — | wiki:wiki_asc/slavers.txt | — | §323/INV_ASC_HP+INV_MONSTERS/the_five_elite_encounters_match_the_wiki_numbers |
 | book_of_stabbing | yes | the_five_elite_encounters_match_the_wiki_numbers, book_of_stabbing_multistab_starts_at_two_hits | — | wiki:wiki_asc/book_of_stabbing.txt | — | §173/§257/INV_ASC_HP+INV_MONSTERS+INV_SPAWN_COUNTERS/the_five_elite_encounters_match_the_wiki_numbers |
 | bronze_automaton | yes | stasis_steals_the_best_card_and_returns_it_when_the_orb_dies, a_96_card_pile_still_reaches_the_best_card_at_the_end …(+5) | — | wiki:wiki_asc/bronze_automaton.txt | — | §194/§282/INV_ASC_HP+INV_MONSTERS/stasis_steals_the_best_card_and_returns_it_when_the_orb_dies |
-| bronze_orb | yes | a_weighted_boss_never_repeats_the_move_the_wiki_forbids, a_minion_is_not_on_the_field_until_its_summon_lands …(+1) | — | wiki:wiki_asc/bronze_automaton.txt | — | §195.6/§282/INV_ASC_HP+INV_MONSTERS/a_weighted_boss_never_repeats_the_move_the_wiki_forbids |
+| bronze_orb | yes | two_bronze_orbs_with_the_same_status_do_not_always_draw_the_same_move, twin_ordinal_counts_definition_mates_in_roster_order …(+3) | — | wiki:wiki_asc/bronze_automaton.txt | — | §195.6/§282/INV_ASC_HP+INV_MONSTERS/two_bronze_orbs_with_the_same_status_do_not_always_draw_the_same_move |
 | byrd | yes | three_byrds_each_start_with_their_own_flying, flying_halves_attack_damage_and_loses_a_stack_per_hit | — | wiki:wiki_asc/byrd.txt | — | §313/§314/INV_ASC_HP+INV_MONSTERS/three_byrds_each_start_with_their_own_flying |
 | centurion | yes | protect_gives_the_block_to_the_mystic_even_when_the_centurion_is_hurt, protect_falls_back_to_the_centurion_when_the_mystic_is_downed …(+1) | — | spec:INV_ASC_HP+INV_MONSTERS | — | §316/§317/INV_ASC_HP+INV_MONSTERS/protect_gives_the_block_to_the_mystic_even_when_the_centurion_is_hurt |
 | chosen | yes | hex_shuffles_a_dazed_only_for_non_attack_cards, chosen_swaps_its_opener_at_a17 …(+1) | — | wiki:wiki_asc/chosen.txt | — | §313/§314/INV_ASC_HP+INV_MONSTERS/hex_shuffles_a_dazed_only_for_non_attack_cards |
@@ -721,7 +721,7 @@
 | standard.split_spike_l | yes | a_large_slime_splits_at_half_health_with_its_current_hp, a_large_slime_above_half_health_does_not_split …(+2) | — | spec:INV_STATUSES | — | §269/§276/INV_STATUSES/a_large_slime_splits_at_half_health_with_its_current_hp |
 | standard.spore_cloud | yes | spore_cloud_weakens_the_killer_on_death | — | spec:INV_STATUSES | — | §312/§317/INV_STATUSES/spore_cloud_weakens_the_killer_on_death |
 | standard.stasis | yes | stasis_steals_the_best_card_and_returns_it_when_the_orb_dies, a_96_card_pile_still_reaches_the_best_card_at_the_end …(+2) | — | spec:INV_STATUSES | — | §195.4/INV_STATUSES/stasis_steals_the_best_card_and_returns_it_when_the_orb_dies |
-| standard.stasis_ready | yes | stasis_steals_the_best_card_and_returns_it_when_the_orb_dies, a_96_card_pile_still_reaches_the_best_card_at_the_end …(+2) | — | spec:INV_STATUSES | — | §195.4/INV_STATUSES/stasis_steals_the_best_card_and_returns_it_when_the_orb_dies |
+| standard.stasis_ready | yes | stasis_steals_the_best_card_and_returns_it_when_the_orb_dies, a_96_card_pile_still_reaches_the_best_card_at_the_end …(+3) | — | spec:INV_STATUSES | — | §195.4/INV_STATUSES/stasis_steals_the_best_card_and_returns_it_when_the_orb_dies |
 | standard.stone_calendar | yes | the_eight_turn_shaped_relics_wire_their_own_status, the_turn_shaped_relic_statuses_fire_on_the_turn_the_wiki_names | — | spec:INV_STATUSES | — | §260/INV_STATUSES/the_eight_turn_shaped_relics_wire_their_own_status |
 | standard.strange_spoon | yes | — | — | spec:INV_STATUSES | — | §296/§302/INV_STATUSES |
 | standard.strength | yes | dot_slips_past_the_standard_pack_rows_that_direct_hits_do_not, modifier_rows_match_exactly_and_through_the_documented_namespace_bridge …(+73) | — | spec:INV_STATUSES | — | §324/§328/INV_STATUSES/dot_slips_past_the_standard_pack_rows_that_direct_hits_do_not |
@@ -748,33 +748,33 @@
 
 | Entity | Implemented | TestNamed | HarnessOnly | SourceTie | DeclaredDeviation | Evidence |
 |---|---|---|---|---|---|---|
-| enc_acid_slime_l | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §276 |
+| enc_acid_slime_l | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §276 |
 | enc_awakened_one | yes | every_act_has_three_bosses_and_each_one_is_a_buildable_encounter, the_awakened_one_draws_phase_one_by_weight_and_flips_on_the_guard …(+5) | — | — | — | §194/§195.8/every_act_has_three_bosses_and_each_one_is_a_buildable_encounter |
 | enc_blue_slaver | yes | the_act_one_hard_pool_encounters_match_the_wiki_numbers | — | — | — | §258/§275/the_act_one_hard_pool_encounters_match_the_wiki_numbers |
 | enc_book_of_stabbing | yes | the_five_elite_encounters_match_the_wiki_numbers, book_of_stabbing_multistab_starts_at_two_hits | — | — | — | §173/the_five_elite_encounters_match_the_wiki_numbers |
-| enc_bronze_automaton | yes | every_act_has_three_bosses_and_each_one_is_a_buildable_encounter, the_automaton_swaps_stunned_for_boost_only_at_a19 …(+3) | — | — | — | §138/§194/every_act_has_three_bosses_and_each_one_is_a_buildable_encounter |
+| enc_bronze_automaton | yes | two_bronze_orbs_with_the_same_status_do_not_always_draw_the_same_move, every_act_has_three_bosses_and_each_one_is_a_buildable_encounter …(+4) | — | — | — | §138/§194/two_bronze_orbs_with_the_same_status_do_not_always_draw_the_same_move |
 | enc_centurion_and_mystic | yes | protect_gives_the_block_to_the_mystic_even_when_the_centurion_is_hurt, protect_falls_back_to_the_centurion_when_the_mystic_is_downed …(+1) | — | — | — | §313/§317/protect_gives_the_block_to_the_mystic_even_when_the_centurion_is_hurt |
 | enc_chosen | yes | hex_shuffles_a_dazed_only_for_non_attack_cards, chosen_swaps_its_opener_at_a17 | — | — | — | §277/§311/hex_shuffles_a_dazed_only_for_non_attack_cards |
-| enc_chosen_and_byrd | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §311/§314 |
+| enc_chosen_and_byrd | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §311/§314 |
 | enc_city_byrds | yes | three_byrds_each_start_with_their_own_flying, flying_halves_attack_damage_and_loses_a_stack_per_hit | — | — | — | §277/§311/three_byrds_each_start_with_their_own_flying |
 | enc_colosseum_champions | yes | enc_colosseum_slavers_and_champions_are_the_event_fights | — | — | — | enc_colosseum_slavers_and_champions_are_the_event_fights |
 | enc_colosseum_slavers | yes | enc_colosseum_slavers_and_champions_are_the_event_fights | — | — | — | enc_colosseum_slavers_and_champions_are_the_event_fights |
 | enc_cultist | yes | an_encounter_without_rolls_draws_nothing, one_turn_statuses_expire_when_the_turn_ends …(+18) | — | — | — | §5.2/§130/an_encounter_without_rolls_draws_nothing |
-| enc_cultist_and_chosen | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §311 |
+| enc_cultist_and_chosen | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §311 |
 | enc_darklings | yes | an_encounter_with_two_records_of_the_same_id_builds | — | — | — | §316/an_encounter_with_two_records_of_the_same_id_builds |
-| enc_darklings_hard | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §316/§317 |
+| enc_darklings_hard | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §316/§317 |
 | enc_donu_and_deca | yes | every_act_has_three_bosses_and_each_one_is_a_buildable_encounter | — | — | — | §194/§195.8/every_act_has_three_bosses_and_each_one_is_a_buildable_encounter |
 | enc_exordium_thugs | yes | the_composed_encounters_pick_from_their_candidates | — | — | — | §276/§277/the_composed_encounters_pick_from_their_candidates |
-| enc_exordium_wildlife | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §276/§277 |
-| enc_four_shapes | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §316 |
+| enc_exordium_wildlife | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §276/§277 |
+| enc_four_shapes | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §316 |
 | enc_fungi_beast | yes | the_three_a17_move_rows_take_effect_in_the_fight | — | — | — | §130/§258/the_three_a17_move_rows_take_effect_in_the_fight |
 | enc_giant_head | yes | a_summoned_minion_resolves_through_the_image_not_the_encounter, giant_head_counts_down_then_only_its_time …(+1) | — | — | — | §134/a_summoned_minion_resolves_through_the_image_not_the_encounter |
 | enc_gremlin_gang | yes | the_three_a17_move_rows_take_effect_in_the_fight | — | — | — | §138/§153/the_three_a17_move_rows_take_effect_in_the_fight |
-| enc_gremlin_leader | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §5.3/§134 |
+| enc_gremlin_leader | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §5.3/§134 |
 | enc_gremlin_nob | yes | an_ascension_health_row_applies_at_its_own_level_and_not_below, the_every_nth_card_relics_count_the_right_kind_of_card | — | — | — | §152/an_ascension_health_row_applies_at_its_own_level_and_not_below |
 | enc_hexaghost | yes | every_act_has_three_bosses_and_each_one_is_a_buildable_encounter, hexaghost_plays_the_wikis_seven_move_pattern_after_its_two_openers …(+1) | — | — | — | §194/every_act_has_three_bosses_and_each_one_is_a_buildable_encounter |
 | enc_jaw_worm | yes | a_round_one_rule_beats_the_cycle_and_the_cycle_takes_over_after_it, uppercut_hurts_the_enemy_and_not_the_hero …(+3) | — | — | — | §5.2/§130/a_round_one_rule_beats_the_cycle_and_the_cycle_takes_over_after_it |
-| enc_jaw_worm_horde | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §316 |
+| enc_jaw_worm_horde | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §316 |
 | enc_lagavulin | yes | the_five_elite_encounters_match_the_wiki_numbers, lagavulin_wakes_when_it_loses_health_and_loses_a_turn …(+3) | — | — | — | §173/the_five_elite_encounters_match_the_wiki_numbers |
 | enc_lagavulin_awake | yes | the_ambush_lagavulin_starts_awake_with_siphon_soul | — | — | — | the_ambush_lagavulin_starts_awake_with_siphon_soul |
 | enc_looter | yes | an_ascension_health_row_applies_at_its_own_level_and_not_below, the_looter_mugs_twice_then_bombs_then_escapes | — | — | — | §175/§201/an_ascension_health_row_applies_at_its_own_level_and_not_below |
@@ -782,27 +782,27 @@
 | enc_masked_bandits | yes | masked_bandits_fight_brings_three_named_bandits | — | — | — | masked_bandits_fight_brings_three_named_bandits |
 | enc_maw | yes | nom_nom_hits_five_damage_ceil_round_over_two_times, the_maw_follows_the_wikis_transition_table | — | — | — | §147/§316/nom_nom_hits_five_damage_ceil_round_over_two_times |
 | enc_nemesis | yes | the_five_elite_encounters_match_the_wiki_numbers, nemesis_never_repeats_burn_or_scythe_and_never_triple_attacks | — | — | — | §175/the_five_elite_encounters_match_the_wiki_numbers |
-| enc_orb_walker | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §316 |
-| enc_parasite_and_fungi | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §282 |
+| enc_orb_walker | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §316 |
+| enc_parasite_and_fungi | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §282 |
 | enc_reptomancer | yes | the_five_elite_encounters_match_the_wiki_numbers, reptomancer_switches_to_snake_strike_when_four_daggers_are_out …(+2) | — | — | — | §175/the_five_elite_encounters_match_the_wiki_numbers |
 | enc_sentry_and_spheric | yes | a_combinator_rule_switches_the_move, the_sentry_keeps_one_hp_table_across_two_tiers | — | — | — | §313/§315/a_combinator_rule_switches_the_move |
-| enc_shelled_parasite | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §277/§311 |
-| enc_slaver_red | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §130/§258 |
+| enc_shelled_parasite | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §277/§311 |
+| enc_slaver_red | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §130/§258 |
 | enc_slavers | yes | the_five_elite_encounters_match_the_wiki_numbers, blue_slaver_never_rakes_twice_in_a_row_at_a17 …(+2) | — | — | — | the_five_elite_encounters_match_the_wiki_numbers |
 | enc_slime_boss | yes | the_product_turn_sequence_survives_a_split_and_gives_the_seat_back_to_the_hero, every_act_has_three_bosses_and_each_one_is_a_buildable_encounter …(+10) | — | — | — | §194/the_product_turn_sequence_survives_a_split_and_gives_the_seat_back_to_the_hero |
 | enc_small_slimes | yes | a_spawned_combatant_still_resolves_to_its_enemy_record | — | — | — | §130/a_spawned_combatant_still_resolves_to_its_enemy_record |
 | enc_snake_plant | yes | malleable_grows_by_one_per_hit_and_resets_when_the_turn_starts | — | — | — | §311/§312/malleable_grows_by_one_per_hit_and_resets_when_the_turn_starts |
 | enc_snecko | yes | snecko_never_bites_three_times_in_a_row | — | — | — | §147/§282/snecko_never_bites_three_times_in_a_row |
-| enc_spheric_and_two_shapes | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §316 |
+| enc_spheric_and_two_shapes | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §316 |
 | enc_spheric_guardian | yes | the_spheric_guardian_starts_with_block_artifact_and_barricade | — | — | — | §282/§311/the_spheric_guardian_starts_with_block_artifact_and_barricade |
-| enc_spike_slime_l | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §276 |
+| enc_spike_slime_l | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §276 |
 | enc_spire_growth | yes | spire_growth_smashes_instead_of_choosing | — | — | — | §147/§316/spire_growth_smashes_instead_of_choosing |
-| enc_swarm_of_slimes | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §275/§276 |
+| enc_swarm_of_slimes | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §275/§276 |
 | enc_the_champ | yes | an_ascension_health_row_applies_at_its_own_level_and_not_below, every_act_has_three_bosses_and_each_one_is_a_buildable_encounter …(+5) | — | — | — | §194/an_ascension_health_row_applies_at_its_own_level_and_not_below |
 | enc_the_collector | yes | the_collector_draws_by_weight_and_never_buffs_twice_in_a_row, every_act_has_three_bosses_and_each_one_is_a_buildable_encounter …(+2) | — | — | — | §138/§194/the_collector_draws_by_weight_and_never_buffs_twice_in_a_row |
 | enc_the_guardian | yes | mode_shift_is_a_budget_drained_by_the_health_actually_lost, every_act_has_three_bosses_and_each_one_is_a_buildable_encounter …(+5) | — | — | — | §194/mode_shift_is_a_budget_drained_by_the_health_actually_lost |
-| enc_three_cultists | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §282 |
-| enc_three_fungi_beasts | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §323/§325 |
+| enc_three_cultists | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §282 |
+| enc_three_fungi_beasts | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §323/§325 |
 | enc_three_louses | yes | the_act_one_hard_pool_encounters_match_the_wiki_numbers, the_intent_preview_reads_rolled_damage | — | — | — | §258/§275/the_act_one_hard_pool_encounters_match_the_wiki_numbers |
 | enc_three_sentries | yes | the_three_sentries_start_out_of_phase, the_sentry_keeps_one_hp_table_across_two_tiers …(+1) | — | — | — | §134/the_three_sentries_start_out_of_phase |
 | enc_three_shapes | yes | spiker_never_repeats_its_attack_and_buffs_thorns_at_most_six_times, starting_statuses_follow_their_ascension_rows | — | — | — | §312/§316/spiker_never_repeats_its_attack_and_buffs_thorns_at_most_six_times |
@@ -810,7 +810,7 @@
 | enc_transient | yes | the_transient_scales_its_attack_and_fades_away | — | — | — | §317/the_transient_scales_its_attack_and_fades_away |
 | enc_two_fungi_beasts | yes | the_act_one_hard_pool_encounters_match_the_wiki_numbers, headbutt_then_spot_weakness_in_the_two_fungi_fight …(+3) | — | — | — | §258/§275/the_act_one_hard_pool_encounters_match_the_wiki_numbers |
 | enc_two_louses | yes | louse_bites_are_rolled_at_spawn_and_the_green_one_reads_its_roll, the_two_louses_have_the_moves_the_wiki_gives_them …(+1) | — | — | — | §201/§258/louse_bites_are_rolled_at_spawn_and_the_green_one_reads_its_roll |
-| enc_two_orb_walkers | yes | — | entity_tables_decode_row_by_row …(+14) | — | — | §318 |
+| enc_two_orb_walkers | yes | — | entity_tables_decode_row_by_row …(+15) | — | — | §318 |
 | enc_two_thieves | yes | the_mugger_mugs_steals_fifteen_gold_and_escapes_with_it | — | — | — | §314/§315/the_mugger_mugs_steals_fifteen_gold_and_escapes_with_it |
 
 ## 事件（36）

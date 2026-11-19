@@ -56,7 +56,7 @@ was `NextRound`, which is gone"），但 820 条内核测试仍然主要用它�
 | I10 | 自动打出的牌选目标读活的名单 | `an_autoplay_target_comes_from_the_living_roster_not_the_opening_lineup`（§432，本轮新增） | 产品 |
 | I11 | 回合相位只在 `WaitingToStartTurn → TurnInProgress → WaitingToStartTurn` 之间走 | `turn.rs` 里两处 `ensure_*`（**响亮拒绝**）+ 相位断言 | 两者 |
 | I12 | 抛错的节目，已入队的效果归谁 | **规格**：`docs/spec/effect-program-ir.md` §5.6.1（§431） | 两者 |
-| I13 | 同一轮里两只不同槽位的怪不会抽到同一个数 | `two_enemies_of_the_same_kind_draw_independently` | 内核（**覆盖不全**，见 F3） |
+| I13 | 同一轮里两只不同槽位的怪不会抽到同一个数 | `two_enemies_of_the_same_kind_draw_independently` | 内核（§434 补了定义域与同名个体） |
 | I14 | 意图预览 = 实际打出的招 | **不变量不成立**（有意）：§2.4 fork 2，产品**重新问一次** | 产品（**故意违反**） |
 | I15 | 牌上的"敌人打算攻击"与**页面显示的意图**一致 | `spot_weakness_follows_the_enemy_intent`（两侧各一次） | 内核（同一纯函数） |
 
@@ -78,17 +78,38 @@ was `NextRound`, which is gone"），但 820 条内核测试仍然主要用它�
 出牌路径是**唯一例外**（§430，先排空再抛错）。为什么其余不照办：`finish_frame(Faulted)` 已经
 当场跑完，请求属于那个帧 ⇒ 排空读不到它；要改就得挪到 `finish_frame` 之前并重排续延顺序。
 
-### F3（潜在，未修）`derived_step` 是**饱和算术**，碰撞是静默的
+### F3（**已修，§434**）抽签步数的定义域静默 + 两只同名个体永远同手
 
-`derived_step(round, slot) = round * 16 + slot`，两处都用 `saturating_*`。声称"单射"的判据只在
-`round ∈ 1..=64 × slot ∈ 0..8` 上验证（`two_enemies_of_the_same_kind_draw_independently`）。
-超出这个盒子（内容以后放 17+ 只怪，或第 65 轮）会**静默**碰撞 ⇒ 两只怪永远出同一招，数值
-测试看不出来。项目自己的规矩是"容量常量放大后行为会变 ⇒ 溢出必须响亮失败"。
+**两件事，原来都说成"潜在"，实测后一件是真的可观察。**
 
-**另一条同源**：`locate_enemy` 对**同一只怪的多个召唤体**都回退到**同一个槽位**
-（`by_definition` 只取第一个）⇒ 两个 `acid_slime_m#2/#3` 拿到同一个 `at.index` ⇒ 同一个
-`derived_step` ⇒ 加权抽签**必然同手**。今天不可观察：本内容只有 3 个敌人带 `Choice`，
-且没有一只能被召唤出两只 —— 但这条**没有判据**（没人守）。
+**(a) 定义域静默。** `derived_step(round, slot) = round * 16 + slot`，两处都用 `saturating_*`；
+"单射"只在 `round ∈ 1..=64 × slot ∈ 0..8` 上验证过。`slot ≥ 16` 时 `(round, 16)` 与
+`(round + 1, 0)` **取到同一个数** ⇒ 两只怪永远同手，而数值测试看不出来（每只怪的伤害仍然"对"）。
+现在：`DERIVED_STEP_SLOTS = 16` 是一条**语义常量**，由**编译期**断言与 `MAX_ENEMIES` 绑死
+（调大 `MAX_ENEMIES` ⇒ **编不过**）；运行期 `derived_step` 返回 `Result`，越界/溢出**响亮报错**，
+不再饱和。
+
+**(b) 两只一样的怪。** 原来这条写的是"本内容只有 3 个敌人带 `Choice`，且没有一只能被召唤，
+所以不可观察"——**两句都是错的**（实测：26 个敌人带加权 `Choice`；且
+`enc_bronze_automaton` 的名单是 `[bronze_automaton, bronze_orb, bronze_orb]`，**同名两条**）。
+`locate_enemy` 按槽位扫名单，两只 Orb **解析到同一个槽位** ⇒ 同一个 `derived_step` ⇒
+带 `stasis_ready` 时它们每轮抽到同一招 —— **今天就可观察**。
+
+修法：`twin_ordinal`（同定义战斗员里的第几个，名册序）+ `twin_salted_seed`（只给**第 2 个之后**
+的个体换种子；`twin == 0` **逐位不变** ⇒ 单只敌人的抽签与旧回放一个字节都不动）。
+
+**为什么不是"第 n 个同名个体 → 第 n 个槽位"**：`<def>#<n>` 用的是**全局**计数器
+`next_combatant_number`（`exec.rs:3864`），`#3` 不代表"第 3 只 bronze_orb"。这个映射是错的，
+查过才没做。
+
+**判据**（四条，其中两条是负控）：
+
+| 判据 | 反证 |
+|---|---|
+| `a_draw_step_outside_its_domain_is_refused`（`slot = 16` / `round = 0` / 溢出） | 边界值 `(64, 15)` 仍算得出来（不然"全在拒绝"） |
+| `two_enemies_of_the_same_kind_draw_independently`（域内单射） | 断言 `1*16+16 == 2*16+0`（16 是碰撞边界，不是容量） |
+| `two_identical_enemies_are_not_given_the_same_draw`（盐的算法） | `twin = 0 ⇒ 原样返回`（不动基线） |
+| `two_bronze_orbs_with_the_same_status_do_not_always_draw_the_same_move`（**内容级**） | 去掉盐 ⇒ 64 轮一次都没分开（实测红） |
 
 ### F4（测试路径分叉，见 §1）内核测试不再覆盖产品序列 —— **§433 已收窄**
 
@@ -136,7 +157,7 @@ EndOneTurn → { 问 select_action → EnemyActs → EndOneTurn } 直到席位�
 ## 4. 建议的下一步（按性价比）
 
 1. ~~补一条内核序列测试~~ —— **§433 已做**（F4）。
-2. **让碰撞响亮**：`derived_step` 改成返回 `Result`，或在 `weighted_action_id` 里断言
-   `round ≤ 64 && slot ≤ 8`（内容一侧已有 `MAX_ENEMIES`）。F3 两条一起关。
+2. ~~让碰撞响亮~~ —— **§434 已做**（`DERIVED_STEP_SLOTS` + 编译期断言 + `Result`），
+   并且把两条同名个体（`bronze_orb ×2`）用**种子加盐**分开了。
 3. **队列所有权写一页**（F6）：`drain` 与 `try_resolve_pending_queues` 各管什么，什么情况下
    请求必须跟着帧一起死。§431 已经把"作废"钉住了，缺的是"什么时候**不该**作废"。
