@@ -1004,6 +1004,23 @@ pub fn apply_spawn_setup(
             Some(chosen) if !chosen.is_empty() => *chosen,
             _ => spec.id().map_err(SpawnRollError::Encounter)?,
         };
+        // §437：这个定义在前面出现过几次（本槽是它的"第几个"）。
+        let mut ordinal = 0usize;
+        for earlier in 0..slot {
+            let Ok(earlier_spec) = enemies.get(earlier) else {
+                continue;
+            };
+            let earlier_id = match resolved.get(earlier) {
+                Some(chosen) if !chosen.is_empty() => *chosen,
+                _ => match earlier_spec.id() {
+                    Ok(found) => found,
+                    Err(_) => continue,
+                },
+            };
+            if earlier_id == id {
+                ordinal = ordinal.saturating_add(1);
+            }
+        }
         let spec = match spec.candidates() {
             Ok(list) if list.len() > 0 => {
                 // 用**挑中的那条候选记录**读 `Rolls`（候选是完整记录）。
@@ -1036,10 +1053,8 @@ pub fn apply_spawn_setup(
             .spawn_counters(spec, ascension, &mut fixed)
             .map_err(SpawnRollError::Encounter)?;
         if fixed_count > 0 {
-            let combatant = CombatantId::new(id).map_err(|_| SpawnRollError::BadCombatantId)?;
-            if state.combatant(&combatant).is_none() {
-                return Err(SpawnRollError::MissingCombatant);
-            }
+            let combatant =
+                slot_combatant(state, id, ordinal).ok_or(SpawnRollError::MissingCombatant)?;
             for entry in fixed.iter().take(fixed_count) {
                 let key = crate::state::CounterId::new(entry.key)?;
                 state
@@ -1055,11 +1070,9 @@ pub fn apply_spawn_setup(
         if count == 0 {
             continue;
         }
-        let combatant = CombatantId::new(id).map_err(|_| SpawnRollError::BadCombatantId)?;
-        if state.combatant(&combatant).is_none() {
-            // 记录里有掷骰却没有这个战斗员 ⇒ 调用方建的局与遭遇不是同一份。不猜一个目标。
-            return Err(SpawnRollError::MissingCombatant);
-        }
+        // 记录里有掷骰却没有这个战斗员 ⇒ 调用方建的局与遭遇不是同一份。不猜一个目标。
+        let combatant =
+            slot_combatant(state, id, ordinal).ok_or(SpawnRollError::MissingCombatant)?;
         for roll in rolls.iter().take(count) {
             let span = roll
                 .max
@@ -1095,6 +1108,31 @@ pub fn apply_spawn_setup(
         draws,
         counters: counters_written,
     })
+}
+
+/// §437：这个槽位对应**哪一个**战斗员。
+///
+/// 参数是"内容记录的 id"与"这个定义在本遭遇里是**第几个**槽"（0 起）。不能直接用记录名查：
+/// 同一遭遇里可以有**两条同名记录**（`enc_three_louses` = `[louse_green, louse_red, louse_red]`），
+/// 而第二只战斗员被构建方去重成 `louse_red#2`（`#n` 是**全局**计数器，不是"第 n 只同名"）。
+/// 按记录名查会**反复命中第一只** ⇒ 第二个槽拿不到自己的掷骰（蜷缩加 0 格挡），
+/// 而且那一笔掷骰会写到第一只身上。玩家看到的就是"虫子挨打不蜷缩"（§437 的真实报障）。
+fn slot_combatant(state: &CombatState, definition: &str, ordinal: usize) -> Option<CombatantId> {
+    let mut seen = 0usize;
+    for unit in state.combatants() {
+        // 与 `intent::locate_enemy` 同一条规矩：认**定义部分**（`<def>#<n>` 的 `#n` 是去重后缀，
+        // 而 `definition_id` 在去重时也会带上那个后缀，所以不能直接比它）。
+        let raw = unit.id.as_str();
+        let base = raw.split('#').next().unwrap_or(raw);
+        if base != definition {
+            continue;
+        }
+        if seen == ordinal {
+            return Some(unit.id);
+        }
+        seen += 1;
+    }
+    None
 }
 
 /// [`apply_spawn_setup`] 的失败桶。
