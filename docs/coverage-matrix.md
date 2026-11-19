@@ -46,7 +46,7 @@
 | 药水 | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **合计** | 957 | 714 | 234 | 9 | 477 | 195 | 86 | 0 |
 
-扫描到的具名测试：**1277** 条；wiki dump：**45** 份（其中 52 只怪有 dump）。
+扫描到的具名测试：**1278** 条；wiki dump：**45** 份（其中 52 只怪有 dump）。
 
 事件：池里有 **39** 个位次、**36** 个不同 id（`golden_idol` / `ancient_forge` / `purification_shrine` 跨幕复用）。
 
@@ -61,7 +61,7 @@
 | acid_slime_s | yes | the_slime_chain_stops_at_medium_in_a_real_fight | — | wiki:wiki_asc/acid_slime.txt | — | §276/§323/INV_ASC_HP+INV_MONSTERS/the_slime_chain_stops_at_medium_in_a_real_fight |
 | awakened_one | yes | the_awakened_one_survives_its_first_death_and_then_really_dies, the_awakened_one_draws_phase_one_by_weight_and_flips_on_the_guard …(+5) | — | wiki:wiki_asc/awakened_one.txt | gap §H: ⚠️ `Curiosity` 的触发器（`card.hasTag.power`）在本内容里永不触发 —— 因为卡池 0 张 `power` 牌（§A.1 的观者缺口） | §195.8/§282/INV_ASC_HP+INV_MONSTERS/the_awakened_one_survives_its_first_death_and_then_really_dies |
 | bear | yes | masked_bandits_fight_brings_three_named_bandits | — | spec:INV_ASC_HP+INV_MONSTERS | — | §323/INV_ASC_HP+INV_MONSTERS/masked_bandits_fight_brings_three_named_bandits |
-| blue_slaver | yes | the_five_elite_encounters_match_the_wiki_numbers, the_act_one_hard_pool_encounters_match_the_wiki_numbers …(+2) | — | wiki:wiki_asc/slavers.txt | — | §323/INV_ASC_HP+INV_MONSTERS/the_five_elite_encounters_match_the_wiki_numbers |
+| blue_slaver | yes | a_thrown_action_keeps_what_was_already_resolved_and_leaves_the_queues_to_the_next_step, the_five_elite_encounters_match_the_wiki_numbers …(+3) | — | wiki:wiki_asc/slavers.txt | — | §323/INV_ASC_HP+INV_MONSTERS/a_thrown_action_keeps_what_was_already_resolved_and_leaves_the_queues_to_the_next_step |
 | book_of_stabbing | yes | the_five_elite_encounters_match_the_wiki_numbers, book_of_stabbing_multistab_starts_at_two_hits | — | wiki:wiki_asc/book_of_stabbing.txt | — | §173/§257/INV_ASC_HP+INV_MONSTERS+INV_SPAWN_COUNTERS/the_five_elite_encounters_match_the_wiki_numbers |
 | bronze_automaton | yes | stasis_steals_the_best_card_and_returns_it_when_the_orb_dies, a_96_card_pile_still_reaches_the_best_card_at_the_end …(+5) | — | wiki:wiki_asc/bronze_automaton.txt | — | §194/§282/INV_ASC_HP+INV_MONSTERS/stasis_steals_the_best_card_and_returns_it_when_the_orb_dies |
 | bronze_orb | yes | two_bronze_orbs_with_the_same_status_do_not_always_draw_the_same_move, twin_ordinal_counts_definition_mates_in_roster_order …(+3) | — | wiki:wiki_asc/bronze_automaton.txt | — | §195.6/§282/INV_ASC_HP+INV_MONSTERS/two_bronze_orbs_with_the_same_status_do_not_always_draw_the_same_move |
@@ -139,7 +139,7 @@
 | bear.bear_hug | yes | — | ENEMY_DIFF | spec:INV_ACTIONS+INV_ASC_VARIANTS | — | §323/INV_ACTIONS+INV_ASC_VARIANTS |
 | bear.lunge | yes | — | ENEMY_DIFF | spec:INV_ACTIONS+INV_ASC_VARIANTS | — | §323/INV_ACTIONS+INV_ASC_VARIANTS |
 | bear.maul | yes | — | ENEMY_DIFF | spec:INV_ACTIONS+INV_ASC_VARIANTS | — | §323/INV_ACTIONS+INV_ASC_VARIANTS |
-| blue_slaver.rake | yes | blue_slaver_never_rakes_twice_in_a_row_at_a17 | — | wiki:wiki_asc/slavers.txt (via blue_slaver) | — | INV_ACTIONS+INV_ASC_VARIANTS/blue_slaver_never_rakes_twice_in_a_row_at_a17 |
+| blue_slaver.rake | yes | a_thrown_action_keeps_what_was_already_resolved_and_leaves_the_queues_to_the_next_step, blue_slaver_never_rakes_twice_in_a_row_at_a17 | — | wiki:wiki_asc/slavers.txt (via blue_slaver) | — | INV_ACTIONS+INV_ASC_VARIANTS/a_thrown_action_keeps_what_was_already_resolved_and_leaves_the_queues_to_the_next_step |
 | blue_slaver.stab | yes | blue_slaver_never_rakes_twice_in_a_row_at_a17 | — | wiki:wiki_asc/slavers.txt (via blue_slaver) | — | INV_ACTIONS+INV_ASC_VARIANTS/blue_slaver_never_rakes_twice_in_a_row_at_a17 |
 | book_of_stabbing.big_stab | yes | — | ENEMY_DIFF | wiki:wiki_asc/book_of_stabbing.txt (via book_of_stabbing) | — | INV_ACTIONS+INV_ASC_VARIANTS |
 | book_of_stabbing.multi_stab | yes | book_of_stabbing_multistab_starts_at_two_hits | — | wiki:wiki_asc/book_of_stabbing.txt (via book_of_stabbing) | — | INV_ACTIONS+INV_ASC_VARIANTS/book_of_stabbing_multistab_starts_at_two_hits |
