@@ -28256,3 +28256,22 @@ if let Err(error) = outcome {
 
 §431 的规格落点也在本轮：`docs/spec/effect-program-ir.md` §5.6.1 —— 抛错时**已入队**的效果作废
 （实测三拍 70→70→70），出牌路径是唯一例外（§430）。
+
+
+## §433 F4：把**产品序列**搬进内核测试
+
+`docs/vibe/review-strategy-machine.md` 的 F4 说的是"820 条内核测试主要走 `NextRound`，产品走
+`EndOneTurn` + 每跳重新选招" —— §418 / §432 都只有产品层闸门抓得到。这条把产品那条循环照抄进
+`battle.rs`：
+
+```text
+EndOneTurn → { select_action → EnemyActs → EndOneTurn } 直到席位回到英雄
+```
+
+判据四条（每条都有成对的另一半）：分裂那一拍不抛错 + 名册变成两只 L（满血 ⇒ 不分裂）；
+三跳（满血 ⇒ 一跳）；跳数 ≤ 活人数 + 2（**负控**：去掉循环里的 `EndOneTurn` ⇒ 在活人+2 处炸）；
+同 seed 两遍动作序列与最终指纹逐字节相同。
+
+**还欠**：只覆盖"一个回合里的分裂"；§418 的原现场（L → M 第二级，要两个回合）与"抛错后相位
+停在 `WaitingToStartTurn`"那条修补没有内核判据 —— 后者要等 §431 的语义落定。
+

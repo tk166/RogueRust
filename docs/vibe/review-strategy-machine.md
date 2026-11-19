@@ -90,10 +90,29 @@ was `NextRound`, which is gone"），但 820 条内核测试仍然主要用它�
 `derived_step` ⇒ 加权抽签**必然同手**。今天不可观察：本内容只有 3 个敌人带 `Choice`，
 且没有一只能被召唤出两只 —— 但这条**没有判据**（没人守）。
 
-### F4（测试路径分叉，见 §1）内核测试不再覆盖产品序列
+### F4（测试路径分叉，见 §1）内核测试不再覆盖产品序列 —— **§433 已收窄**
 
 820 条 `-p rd-core` 测试里，回合推进主要走 `Step::NextRound`，产品走 `EndOneTurn` + 重新选招。
 最近两次真 bug（§418、§432）都只在产品层闸门可见。**这不是"要不要补测试"，是"哪条路径算数"**。
+
+**已补**：`the_product_turn_sequence_survives_a_split_and_gives_the_seat_back_to_the_hero`
+（`battle.rs`，§433）把产品那条循环照抄一份进内核：
+
+```text
+EndOneTurn → { 问 select_action → EnemyActs → EndOneTurn } 直到席位回到英雄
+```
+
+四件判据（都带**成对**的一半，否则会假绿）：
+
+| 判据 | 反证（同一台机器、只改一个输入） |
+|---|---|
+| 分裂那一拍 `problems == 0`，之后名册 = 两只 L | Boss 满血 ⇒ 不分裂、只剩 `slime_boss` |
+| 三跳：Boss 打 Split + 两只 L 各一次 | 满血 ⇒ **一跳** |
+| 跳数 ≤ 活人数 + 2（§418 的内核版） | 去掉循环里的 `EndOneTurn` ⇒ 在 `活人+2` 处炸（实测过） |
+| 同 seed 两遍动作序列与指纹逐字节相同 | — |
+
+**还没收窄的**：这条只覆盖"一个回合里的分裂"。§418 的原现场是 **L → M 的第二级**（需要两个回合），
+以及"抛错之后相位停在 `WaitingToStartTurn`"那条修补 —— 后者要等 §431 的语义定了才好写。
 
 ### F5（膏药清单）胶水层的四处"补丁"，每一处都在补一个内核不保证的边界
 
@@ -116,8 +135,7 @@ was `NextRound`, which is gone"），但 820 条内核测试仍然主要用它�
 
 ## 4. 建议的下一步（按性价比）
 
-1. **补一条内核序列测试**：Slime Boss 分裂 → 三步（`EndOneTurn` 循环）→ 断言席位与名册一致。
-   它同时压 F4 与 F5 的四个膏药。
+1. ~~补一条内核序列测试~~ —— **§433 已做**（F4）。
 2. **让碰撞响亮**：`derived_step` 改成返回 `Result`，或在 `weighted_action_id` 里断言
    `round ≤ 64 && slot ≤ 8`（内容一侧已有 `MAX_ENEMIES`）。F3 两条一起关。
 3. **队列所有权写一页**（F6）：`drain` 与 `try_resolve_pending_queues` 各管什么，什么情况下
