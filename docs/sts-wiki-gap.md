@@ -10,17 +10,30 @@
 > **两份来源**：`slaythespire.wiki.gg`（每条带页面名）+ 本仓库实现（§ 号指向 `docs/port-plan.md`）。
 > 只有两边都看过的结论才写成"有"或"没有"；只在一处看到的写成"未核对"。
 >
-> **最近一次重核：§233 之后**（刷新了四件事：① §1.1 的 pastable 数字；② 状态清单与
-> "声明为 inert"的条数；③ **新增 §A.1 的卡牌盘点** —— 与 wiki 的 Cargo 卡表逐张对账，工具是
-> `native/audit_card_gap.py`，离线索引 `native/wiki_card_index.json`；④ 篝火/无色货架两节的现状）。
-> 上一版写着 §195 时代的数字（"49 卡行 / 39 状态 / 71,848 B"）与本轮之前的状态清单，**都已过期**。
+> **最近一次重核：§438 之后**（2026-11）。本轮按**实测**改了六处旧结论，逐条都在文中标了"§438 更正"：
+> ① 数字（状态 149 / 敌人动作 167 / 镜像 190,560 B，见 §1.1）；
+> ② **Double Tap 已经不是缺口**（`play.rs` 的 tag 表 + `double_tap_only_covers_the_next_attack`）；
+> ③ **`CardExhausted` 触发链已经有牌在用**（4 条状态带它）；
+> ④ **"下一回合多抽 / 多能量" 在 §333 已落地**（本文件已就地更新，README 那边过期了，本轮一并修）；
+> ⑤ **敌人侧逃跑已实现**（`CombatantLifecycleState::Escaped`，"主人死则随从逃"）；
+> ⑥ **遗物的缺口按"归属"重算**：口内（Ironclad+Shared）缺 **3 件**（`bottled_*`），
+> 不是旧文那句 `152/193`。
+>
+> **口径一句话**：只算**铁甲战士（Ironclad）**。别的角色的牌/遗物/机制**只在审计脚本里计数**，
+> 不算缺口、不列待办（见 §0）。
 
 ---
 
 ## 0. 方法与口径
 
 * **口径是铁甲战士（Ironclad）**，加上"三幕骨架能走通"与"一整幕可以从头打到幕末"。
-  其他角色的专属内容一律**不做**，不列进缺口。
+  **三类内容分开写**：
+  * **口内**：红卡（75）、**所有**无色 / 诅咒 / 状态牌（铁甲战士的局会遇到）、共享遗物、
+    Act 1–3 的怪/遭遇/精英/Boss、33 瓶药水、36 条事件、A0–A20；
+  * **口径外但已做**：少数别的角色的遗物/牌（内容里有，审计脚本会标 `content-only`）——
+    它们是"机制练习"，**不构成承诺**；
+  * **口径外且没做**：观者的 73 张紫色牌、Silent/Defect/Watcher 专属遗物、姿态/球/Scry/Poison/Focus
+    —— **不列缺口**。
 * `需要` 一列区分四种活：
   * **内容** —— 只写 JSON（`tools/contentc/packages/sts/sts.roguedeck.json`），内核不动；
   * **内核** —— 要新机制（`rd-core` / `rd-run` 的规则）；
@@ -36,14 +49,18 @@
 |---|---|---|
 | 战斗内核 | 出牌 / 结算 / 状态 / 意图 / 修饰器管线 / 效果程序 IR / 选择与目标 / 金色指纹 | `SEMANTICS-v1.md`，§1–§128 |
 | 卡牌关键词 | Exhaust / Ethereal / Innate / Retain / Unplayable / X 费 全部有载体 | §144 / §146 |
-| 状态 | **148 条**；每一条要么有内核规则、要么**显式声明为 inert**（`is_declared_inert()`，**37 条**，`gap_check.py` 打印全名）。⚠️ "在 inert 名单上"只说明"内核没有硬编码规则" —— 它的行为在内容的触发器里，**这不等价于"StS 语义全对"**（审阅 §4.2） | §147 / §149 / §158 / §180 / §181 / §195.1–§195.7 |
+| 状态 | **149 条**；每一条要么有内核规则、要么**不在 `has_behaviour` 里**（`is_declared_inert()`，**39 条**，`gap_check.py` 打印全名）。⚠️ "不在 `has_behaviour` 里"**只**说明"内核的伤害/格挡管线不认识它"，**不等于没有行为**：绝大多数
+  的行为在内容的触发器/修饰器里；另有一小撮（`standard.double_tap`、`standard.energized`、
+   `standard.draw_card_next_turn`、`standard.no_draw`、`standard.draw_reduction`…）的内核规则
+  写在**别处**（`play.rs` 的 tag 表、宿主的 `one_shot_turn_start`）。所以这张名单**不能**当成
+  "未实现清单"（§438 更正） | §147 / §149 / §158 / §180 / §181 / §195.1–§195.7 |
 | 三幕骨架 | 地图 15 行 × 7 列 + Boss 行、每幕独立的遭遇/事件池、幕间切换 | §130 / §131 / §133 / §137 |
 | 战斗流程 | 召唤随从（敌人槽上限 6）、Boss 分裂、半血换招、**销毁战斗员**（§178） | §121 / §124 / §138–§140 / §178 |
 | 运行层 | 商店（卡/遗物/药水/删卡 + 价格）、篝火（休息/打铁）、宝箱、事件、奖励屏、**脱战**（§179） | §143 / §161.8 / §179 |
 | 药水 | **全部 33 瓶**（Ironclad 口径）都能喝，效果词表见 `gap_check.py` | §152 / §158 / §179–§185 |
-| 遗物 | **152 / 193**；分桶与载体清单见 §D.2，逐条清单在 `docs/relic-inventory.md` | §259–§274 / §292–§305 |
-| 卡牌（**数量**） | **295 行 = 155 张基础 + 140 条升级行**；口径内 **147 / 220（齐的 147 张里 Red 75/75 + Colorless 70/70 + 诅咒/状态）**，**缺的 73 张全是观者**。**逐张盘点见 §A.1** | §218–§233 / §306 核对 / `audit_card_gap.py` |
-| Ascension | **20 / 20 条都有机制**，但分成两半：**14 条是 `rd-run` 的规则常量**（A1 A5–A16 A20，`gap_check.py` 打印），**6 条走内容数据**（A2/A3/A4 与 A17/18/19 的 `EACT.ProgramAsc`）。数值侧：**128 条变体 / 107 个动作**（**59 个动作仍无 wiki 出处**，`gap_check.py` 打印 `without a variant: 59`）+ 事件列表的 A15 变体。⚠️ §328 起有**闸门**：wiki 写了 `{{Asc|N|` 而内容缺档的动作必须是 **0** 条（`sts_content_check.py` 的 `[7b]`）；人跑的对账是 `audit_asc_gap.py`（§330 修好了它只读第一个档位的解析 bug）。逐条见 §E | §159 / §187–§192 / §306 / §328–§330 |
+| 遗物 | **按归属算**：wiki 的 Ironclad 11 + Shared 153 = **口内 164，我们有 144**；**功能缺口 3 件**（`bottled_flame/lightning/tornado`）。分桶见 §D.2，逐条（含归属列）在 `docs/relic-inventory.md`（生成物） | §259–§274 / §292–§305 / §438 |
+| 卡牌（**数量**） | **295 行 = 155 张基础 + 140 条升级行**；**口内 0 缺**：红卡 **75 / 75**、无色 **70 / 70**、诅咒与状态齐。脚本里的 `in-scope missing: 73` **全是观者（紫）**，口径外。**逐张盘点见 §A.1** | §218–§233 / §306 / §438 / `audit_card_gap.py` |
+| Ascension | **20 / 20 条都有机制**，但分成两半：**14 条是 `rd-run` 的规则常量**（A1 A5–A16 A20，`gap_check.py` 打印），**6 条走内容数据**（A2/A3/A4 与 A17/18/19 的 `EACT.ProgramAsc`）。数值侧：**128 条变体 / 107 个动作**（**60 个动作仍无 wiki 出处**，`gap_check.py` 打印 `without a variant: 60`）+ 事件列表的 A15 变体。⚠️ §328 起有**闸门**：wiki 写了 `{{Asc|N|` 而内容缺档的动作必须是 **0** 条（`sts_content_check.py` 的 `[7b]`）；人跑的对账是 `audit_asc_gap.py`（§330 修好了它只读第一个档位的解析 bug）。逐条见 §E | §159 / §187–§192 / §306 / §328–§330 |
 | 存档 / 回放 | 单行文本 + CRC（`RDA1`）；动作序列 + 每步哈希（`RDR1`）；内容指纹；**两个指纹**：`hash_golden`（参考规范文本的逐字节复刻）与 `hash_full`（§334：前者 + `PendingChoice` / 状态施加者 / `ascension` / `heal_blocked` / 金币两本账 / 召唤编号 / 出牌数 / 回合机瞬时段） | §161.9 / §163 / §164 / §166 / §334 |
 | 前端 | 战斗 + 运行层 + 存档 + 回放；真浏览器闸门（真指针点击 + 像素判据 + 切片五场景） | §165 / §168 / §185 |
 | 诊断 | 一步之内的有序事件（beats）、**拒绝码**与**宿主失败原文**导出（§177） | `env-abi.md` §12 |
@@ -56,21 +73,20 @@
 而且没有任何闸门会红）。
 
 ```
-monsters 61 / encounters 64 / cards 295 (base 155 + plus 140) / statuses 148 /
-enemy actions 166 / relics 152 / potions 33 / events 39 (13+16+10) / start deck 10
+monsters 61 / encounters 64 / cards 295 (base 155 + plus 140) / statuses 149 /
+enemy actions 167 / relics 152 / potions 33 / events 39 (13+16+10) / start deck 10
 ascension variants 128 over 107 actions
-image full   content.sts.rdcf            189024 B
-image core   content.sts.core.rdcf       151460 B
+image full   content.sts.rdcf            190560 B
+image core   content.sts.core.rdcf       152752 B
 ```
 
-> ⚠️ **单位必须写清**（审阅 §8 第 5 条）：`295` 是**卡行**（155 基础 + 140 升级行），不是 295 张不同的牌
-> —— 而且其中包含状态/诅咒牌与多档升级行（`searing_blow+`…`++++++`）；
-> `128 / 107` 是**变体 / 动作**；`39` 是三个幕的事件池之和（`13+16+10`），**不是**不同事件数 ——
-> `golden_idol` / `ancient_forge` / `purification_shrine` 跨幕复用，去重之后是 **36 条**
-> （§318–§325 把 Act 1/2/3 补到 11/12/7，§331 又补了 `nloth` ⇒ Act 2 到 **13/13**，
-> 与 wiki 的 31 条比是 **29 条**，只差 `cursed_tome`）。
-> `relics 152` 是**内容行**（§330 之前这里是 153 —— 那多出来的一行是 `mutagenic_strength`
-> 的**重复行**，现在有闸门 `[7g]` 挡着）；wiki 有 193 条，缺 41 条（§D.2）。
+> ⚠️ **单位必须写清**：`295` 是**卡行**（155 基础 + 140 升级行），不是 295 张不同的牌 ——
+> 其中包含状态/诅咒牌与多档升级行（`searing_blow+`…`++++++`）；`128 / 107` 是**变体 / 动作**；
+> `39` 是三个幕的事件池之和（`13+16+10`），**去重之后是 36 条**（3 条跨幕复用）。
+> `relics 152` 是**内容行**；wiki 有 193 条，按**归属**分：口内 164（有 144，缺 3）、
+> 其余 29 件是别的角色专属（口径外，其中 8 件我们已经做了）。
+> **`without a variant: 60`** 是 wiki 没有出处的动作数（§438 起的数字；上一版是 59）。
+
 ---
 
 ## 2. 缺口
@@ -82,8 +98,8 @@ image core   content.sts.core.rdcf       151460 B
 | Exhaust / Ethereal / Innate / Retain / Unplayable / X 费 | `Keywords` 页 | **有**（内容侧；X 费走 `x_cost` tag + `x.cost` + `node.repeat`） | — |
 | **Duplication**（不是 Double Damage） | `Keywords` / `Duplication` 页 | **有**：`standard.duplication` + `play.rs` 把"下一张牌打两遍"做出来了（§181，Duplication Potion 在用） | — |
 | **Double Damage**（"本回合攻击伤害 ×2"的倍率） | 同上 | **没有**，而且**与本项目无关**：它是 Watcher 的 Divinity / Blasphemy 语境；`standard.duplication` 是**追加打出一次**，不是倍率 | 不做（Ironclad 范围外） |
-| **Double Tap / Entangled / Divinity** | 各自单卡页 | **Double Tap**（下一张 Attack 打两次）**还没有**（缺的是"限 Attack 的追加打出"，`standard.duplication` 是不限牌的）；**Entangled 有**（`standard.entangled` + `play::Validator::Entangled`，Red Slaver 在用）；**Divinity** 是 Watcher 姿态，口径外 | Double Tap 见 §3 的顺序表 |
-| **Exhaust 触发链**（"每当一张牌被消耗…"） | 触发器 | **载体有**（`LifecyclePrograms` 的 `CardExhausted`），**没有一张牌用它** | 内容 |
+| **Double Tap / Entangled / Divinity** | 各自单卡页 | **Double Tap 有**（`standard.double_tap` + `play.rs` 的"状态 → 需要的牌标签"表：`("standard.double_tap", Some("attack"))`，判据 `double_tap_only_covers_the_next_attack`，§438 更正 —— 旧版写"还没有"是**过期**的）；**Entangled 有**（`standard.entangled` + `play::Validator::Entangled`，Red Slaver 在用）；**Divinity** 是观者姿态，口径外 | — |
+| **Exhaust 触发链**（"每当一张牌被消耗…"） | 触发器 | **有，而且已经有 4 条状态在用**：`standard.feel_no_pain` / `standard.dark_embrace` / `standard.charons_ashes` / `standard.dead_branch`（§438 更正 —— 旧版"没有一张牌用它"已经过期） | — |
 | **升级牌在战斗中回退**（"until end of combat" 的临时性） | — | **不适用**：我们照 wiki 的"for the rest of combat"，升级是**本场战斗内持久**的（§179） | — |
 
 > ⚠️ 上一版写"X 费是唯一内核不许出现的 tag，内容门 [6d] 会拒"。**已过期**：§146 删掉了
@@ -117,14 +133,14 @@ content-only: blur, buffer, malaise, nightmare, patient_guard, rip_and_tear, ske
              （wiki 归在别的颜色下，或本移植自有）
 ```
 
-**现状（§252 之后没再变过）**：口径内 **147 / 220**，**缺的 73 张全是观者（紫）** ——
-Red **75 / 75**、Colorless **70 / 70**、诅咒与状态齐。上面那段 pastable 区块里的
+**现状（§438 重算，`--offline`）**：**铁甲战士口径 0 缺** —— Red **75 / 75**、Colorless **70 / 70**、
+诅咒与状态齐。脚本打印的 `in-scope missing: 73` 是**它自己的** in-scope 定义（Red+Colorless+Curse+Status），
+那 73 张**全是观者（紫）**：口径外，**不算缺口**。上面那段 pastable 区块里的
 `cards 295 (base 155 + plus 140)` 是**卡行**，与这里的"张数"不是一个单位。
 
-观者的 73 张不是"一张张补"能收的：它们成堆挂在**姿态系统**（`calm` / `wrath` / `divinity`，
-约 30 张）、**Mantra / Divinity**、**Scry**、**Retain + `Establishment`**、
-**`Alpha` → `Beta` → `Omega`** 上。所以下一批要按**基建**聚类做（先做姿态机与 Scry 两条载体，
-再成批补牌），而不是照 §A.1 的清单从上往下写。
+观者的 73 张**不在本项目范围内**（只做铁甲战士）。如果哪天要扩到观者，它们不是"一张张补"能收的：
+成堆挂在**姿态系统**（`calm` / `wrath` / `divinity`，约 30 张）、**Mantra / Divinity**、**Scry**、
+**Retain + `Establishment`**、**`Alpha` → `Beta` → `Omega`** 上 —— 那时要按**基建**聚类做。
 
 > ⚠️ **已删掉的一段**（§330）：这里原来是 §246 时期的"施工单"，按"需要什么载体"列了 30 多张
 > 红卡与无色牌（`exhume` 要 `ExhaustPile` 问句、`clash` 要 `PlayCondition` 读整手牌、
@@ -180,8 +196,8 @@ wiki 常见而我们**没有**的：
 | ~~**偷钱后逃跑**（Looter）~~ | ✅ **已完成**（§201：`Thievery 15` 用 `setCombatantCounter` 记在敌人身上；`node.carryAwayStolenGold` 把逃走时带走的钱搬进 `CombatState::gold_carried_away`；运行层在 `fight_end` 扣 —— 死掉的小偷不扣，因为它的计数器不算「被带走」） | — |
 | **往牌库塞牌**（Hexaghost 的 Burn） | 机制**有**（`createCardInstance` + 区） | 内容 |
 | ~~形态切换 / 复活~~ | ✅ **已完成**（§195.1 Mode Shift 真累计受伤 / §195.2 `DeathPrevention` 真复活 / §195.8 Cultist 逃跑） | — |
-| **Giant Head 的 "It Is Time" 递增**（30 点、每次 +5） | **没有**：本项目是**简化版**（320 HP + Metallicize 4 + Glare/Count 两招，§130 记录） | 内容（wiki 的 500 HP 对一局切片太长） |
-| **逃跑（flee）** | **有**，但只在**运行层**（`result = 3`：不给奖励、节点算用掉、Boss 战拒绝，§179）。内核的 `CombatResult` 仍是参考的三种 | 内核（若要让敌人也能"逃走"并带走金币） |
+| ~~**Giant Head 的 "It Is Time" 递增**（30 点、每次 +5）~~ | ✅ **已做**（§211）：**500 HP**（A8 520）、`Slow`、Count 13（A3 18）、Glare 1 Weak、**It Is Time 30（A3 40）每次 +5、上限 60（A3 70）**；前 4 回合（A18 起 3）50/50 Count/Glare、同一招不连三次。§438 更正：旧文"320 HP 简化版"是**过期**的 | — |
+| **逃跑（flee）** | **两侧都有**：**运行层**的脱战（`result = 3`：不给奖励、节点算用掉、Boss 战拒绝，§179）+ **内核**的 `CombatantLifecycleState::Escaped`（"主人死则随从逃"，`exec.rs` 的 `Escaped` 分支 + `Escaped` beat；带钱逃走由 §201 的 `gold_carried_away` 记账）。`CombatResult` 仍是参考的三种（逃跑不是"战斗结果"，是**战斗员生命周期**）——§438 更正 | — |
 | ~~**自己行动时自毁**（Reptomancer 的匕首 Explode）~~ | ✅ **已完成**（§200：`remove_combatant` 允许移除当前行动者，席位按**腾空的那一格**交给继任者 —— 不是"设成继任者"（会跳两格）也不是"认领第一个活人"（会从头开始）；`dagger.explode` = 25 伤害 + 自毁） | — |
 
 ### D. 运行层
@@ -191,11 +207,11 @@ wiki 常见而我们**没有**的：
 | 地图 6 种节点 + Boss 行 / 每幕独立地图 | **有** | — |
 | 遭遇池按幕分 | **有**（`gap_check.py` 打印每幕的数量）：普通池 Act 1 **17** / Act 2 **13/13** / Act 3 **10/10** | — |
 | **精英池** | 每幕 **3 个**：Act1 `three_sentries / gremlin_nob / lagavulin`、Act2 `gremlin_leader / book_of_stabbing / slavers`、Act3 `giant_head / nemesis / reptomancer` | — （wiki 的每幕 3 个齐了；§327 补了升档数值：Slaver 的 HP 档位 A7、Taskmaster 的 Whip A2/A18） |
-| **招式表升档** | §328：wiki 写了 `{{Asc\|N\|` 而内容缺档的动作 **0** 条（审计 115/166 条意图行；3 条由别的机制表达：`darkling.nip` 走 `Rolls`、`book_of_stabbing.multi_stab` 走 A18 计数器、`the_guardian.twin_slam` 走 `mode_shift_budget` 计数器） | — （`native/sts_content_check.py` 的 `[7b]` 每次验收都重比一遍） |
+| **招式表升档** | §328：wiki 写了 `{{Asc\|N\|` 而内容缺档的动作 **0** 条（审计 115/167 条意图行；3 条由别的机制表达：`darkling.nip` 走 `Rolls`、`book_of_stabbing.multi_stab` 走 A18 计数器、`the_guardian.twin_slam` 走 `mode_shift_budget` 计数器） | — （`native/sts_content_check.py` 的 `[7b]` 每次验收都重比一遍） |
 | **Boss 相位** | §329：六个 Boss 的相位规则逐条对过 wiki —— Champ 的 Anger/Execute、Awakened One 的 unawakened→Rebirth、Collector 的两条召唤分支、Automaton 的 A19 Boost 顶替 Stunned、Time Eater 的一次性 Haste、Donu/Deca 的交替；本轮补了 Rebirth/Haste 的 **清 Debuff**与 Collector 的 **再召唤 + up to 2** | — （余下只有"A19 的具体数值"这类，已由 `[7]`/`[7b]` 钉住） |
 | ~~Boss 池~~ | ✅ **每幕三只**（§194）：Slime Boss / Guardian / Hexaghost，Champ / Automaton / Collector，Time Eater / Awakened One / Donu & Deca | — |
 | 药水 | **33 / 33**（Ironclad 口径） | — （见 §D.1，全部落地） |
-| 遗物 | **152 / 193**（`audit_relic_gap.py` 的账：`MISSING: 41`、`METADATA: 0`、`IMPLEMENTED: 内核不认识 0`）。分档、载体决策树与逐条清单见 §D.2 与 `docs/relic-inventory.md` | 内容（缺的 41 件：Blight 13 / 别的角色 20 / `bottled_*` 3 / `necronomicon` / `circlet` 2 / 其余 2） |
+| 遗物 | **口内 144 / 164**（`audit_relic_gap.py` 的账：`MISSING: 41`、`METADATA: 0`、`IMPLEMENTED: 内核不认识 0`）。41 件按**归属**：**口内只缺 3**（`bottled_flame` / `bottled_lightning` / `bottled_tornado`——缺"拾取时把一张牌绑进开场手"的载体）；**明确不做 4**（`prismatic_shard`、`necronomicon`、`circlet` 两件）；**无尽模式 13**（Blight）；**别的角色 21**（Defect 9 / Silent 5 / Watcher 7）。分档与载体决策树见 §D.2，逐条（含归属列）见 `docs/relic-inventory.md` | 内容（3 件 `bottled_*`） |
 | 篝火选项 | **六个全通**（§259）：Rest / Smith / **Recall**（红钥匙）/ **Lift**（`Girya`，最多 3 次、之后每场战斗带这些力量）/ **Toke**（`Peace Pipe`，删牌免费）/ **Dig**（`Shovel`，只抽 Common/Uncommon/Rare）。⚠️ §383：**Recall 当前不提供** —— wiki 允许任何篝火拿钥匙，但钥匙的用途只有第四幕（未实现）+ 解锁条件（三职业通关，无元进度）⇒ 提供一个永远用不上的选项是陷阱；`ACT4_IMPLEMENTED` 翻成 `true` 即恢复；`Coffee Dripper` / `Mark of the Bloom` 关 Rest、`Fusion Hammer` 关 Smith、`Dream Catcher` 让休息额外给一次卡牌奖励 | — （`Recall` 的用处是第四幕，见最后一行） |
 | 商店 | **四排齐全**（§332）：5 张有色卡（**2 攻 / 2 技 / 1 能力**，稀有度按 wiki 的 **9/37/54** 掷、受保底影响但不更新保底（§377），**随机一张 5 折**）、**2 张无色卡**（1 Uncommon + 1 Rare，**贵 20%**）、**3 瓶药水**（65/25/10）、**3 件遗物**（**最右必为 `Shop` 档**、前三格排除、价格按稀有度 143-158 / 238-263 / 285-315）+ 删卡服务（75 起、每次 +25，`smiling_mask` 固定 50）。A16 加价（**补货的商品除外**）、`the_courier` 补货（**四排都补**：有色/无色/药水/遗物）、`membership_card` 折扣都在；折扣**乘法叠加**（0.5 × 0.8 = 40%）且**向上取整**（§338）。
 **四排的价格 ABI 都返回折后价**（§342：无色/药水两排曾经返回挂牌价 ⇒ 页面把买得起的商品禁用）；
@@ -213,7 +229,7 @@ StS 1 的两份 wiki 只说"同一**类别**的商品"，且明说无色牌的**
 | 事件 | **36 条**（三幕池 13+16+10 = 39 条，111 个 `EVND` 段）。剧情分支是**真树**（`EVND` 段表 + `EV.Entry`，选项数不固定），选项支持 `Requires` / `RequiresAsc`、按类型的选牌问句（`the_library` / `sensory_stone` / `falling`）、事件中途开战斗（`dead_adventurer` / `mysterious_sphere` / `colosseum`）与 A15 的糟化分支。与 wiki 的 31 条比是 **29 条**（Act 1 11/11、Act 2 13/13、Act 3 7/7） | 内容（`cursed_tome` 明确不做 —— `necronomicon` 不在范围）。机制侧的事件级条件与 `N'loth` 已做（§331） |
 | 塔底 Neow | **9 项**祝福 | 内容（缺"用初始遗物换 Boss 遗物"这类交易） |
 | **钥匙（红/蓝/绿）与第四幕** | 没有 | 内核 + 内容 |
-| **Ascension 1–20** | **20 / 20 条有机制**：14 条是运行层规则常量（A1 A5–A16 A20，`gap_check.py` 打印），A2/A3/A4 与 A17/18/19 走内容的 `EACT.ProgramAsc`。**wiki 写了 `{{Asc|N|` 而内容缺档的动作是 0 条**（闸门 `[7b]`，§328），档位按**怪物**钉（§315/§327） | — （`without a variant: 59` 是 wiki 本来就没写升档的动作） |
+| **Ascension 1–20** | **20 / 20 条有机制**：14 条是运行层规则常量（A1 A5–A16 A20，`gap_check.py` 打印），A2/A3/A4 与 A17/18/19 走内容的 `EACT.ProgramAsc`。**wiki 写了 `{{Asc|N|` 而内容缺档的动作是 0 条**（闸门 `[7b]`，§328），档位按**怪物**钉（§315/§327） | — （`without a variant: 60` 是 wiki 本来就没写升档的动作（§438 起的数字）） |
 
 #### D.1 药水池：**7 瓶全部落地**（留档，不再算缺口）
 
@@ -234,7 +250,7 @@ StS 1 的两份 wiki 只说"同一**类别**的商品"，且明说无色牌的**
 > 核对时还抓到我们自己的一个内容错误（`blind` 的稀有度与 Exhaust），说明**词表对了不等于每条
 > 数据都对** —— 所以这一节的每一行都应该能点回 wiki 页面。
 
-### D.2 遗物：**152 / 193** —— 已实现的规则与剩下的分档（§259–§274，§292–§305）
+### D.2 遗物：**口内 144 / 164** —— 已实现的规则与剩下的 3 件（§259–§274，§292–§305，§438）
 
 > 这一节原先长在 `README.md` 里。搬到这里的理由：README 只留**统计数字**，
 > "某件遗物靠哪条管线成立"属于缺口/载体文档。方法论另有
@@ -245,8 +261,8 @@ StS 1 的两份 wiki 只说"同一**类别**的商品"，且明说无色牌的**
 | 桶 | 有 / 总 | 说明 |
 |---|---|---|
 | Common | 34 / 36 | 缺 `damaru` / `data_disk`（Defect 专属） |
-| Uncommon | 29 / 36 | 缺 7 件，**6 件是别的角色专属**（`bottled_*` 三件 + `gold_plated_cables` / `symbiotic_virus` / `teardrop_locket`）与静默的 `ninja_scroll` |
-| Rare | 30 / 34 | 缺 `emotion_chip` / `golden_eye` / `tingsha` / `tough_bandages` |
+| Uncommon | 29 / 36 | 缺 7 件：**口内 3 件**（`bottled_flame` / `bottled_lightning` / `bottled_tornado` —— Shared，缺"拾取时绑牌"的载体）+ **别的角色 4 件**（`gold_plated_cables` / `symbiotic_virus`（Defect）、`teardrop_locket`（Watcher）、`ninja_scroll`（Silent）） |
+| Rare | 30 / 34 | 缺 4 件，**全是别的角色专属**（`emotion_chip` Defect；`golden_eye` Watcher；`tingsha` / `tough_bandages` Silent）⇒ 口径外 |
 | Boss | 23 / 30 | 缺 7 件，**全是别的角色的能量/球**（`frozen_core` `holy_water` `hovering_kite` `inserter` `nuclear_battery` `violet_lotus` `wrist_blade`） |
 | Shop | 17 / 20 | 缺 `melange` / `prismatic_shard` / `runic_capacitor` |
 | Event | 17 / 18 | 只差 `necronomicon`（**明确不做**：打两次） |
@@ -256,9 +272,14 @@ StS 1 的两份 wiki 只说"同一**类别**的商品"，且明说无色牌的**
 
 > 口径（§306 核对）：`native/audit_relic_gap.py` → `内容 152 条（152 条内核认识）`、
 > `MISSING: 41`、`METADATA（两边都有但写错）: 0`、`IMPLEMENTED: … 内核不认识: 0`。
-> 41 件里 **13 件 Blight + 2 件 Special + 约 18 件别的角色专属** ⇒ 铁甲战士这条线上真正
-> 可做的只有 `necronomicon`（不做）、`tingsha` / `tough_bandages`（缺 `CardDiscarded` 事实）、
-> `golden_eye` / `bottled_*`（拾取时绑牌）这几类。
+> 41 件按**归属**（`docs/relic-inventory.md` 有这一列）：**口内（Ironclad+Shared）只缺 3 件**
+> —— `bottled_flame` / `bottled_lightning` / `bottled_tornado`（缺"拾取时把一张牌绑进开场手"的载体）；
+> **明确不做 4 件** —— `prismatic_shard`（会引入别的角色的牌）、`necronomicon`、`circlet` / `red_circlet`；
+> **无尽模式 13 件** —— Blight；**别的角色 21 件** —— Defect 9 / Silent 5 / Watcher 7（口径外）。
+>
+> ⚠️ **§438 更正**：旧版把 `tingsha` / `tough_bandages` / `golden_eye` 写成"铁甲战士这条线上可做的"，
+> 那是**错的**：三件都是 Silent / Watcher 专属（wiki 的 `Character` 字段）。口径内的真缺口是
+> `bottled_*` 三件，判据是 `python -X utf8 native/audit_relic_gap.py` 与 `docs/relic-inventory.md` 的归属列。
 
 **效果怎么实现的**（不是"每件一个 if"，而是按载体归类）：
 
@@ -663,7 +684,7 @@ turn."*）**没做**，而这不是"懒" —— 是今天的载体里**负层数
 | `The Joust` 押注项的可用性 | 付不起就不该有这条路 | **已修**（`Requires: gold at_least 50` + 门 G1 强制） | 一致 |
 | 某段**全部**选项都带条件 | （StS 用"事件根本不会出现"来避免） | 不可静态验证；今天内容里没有这种段（审计脚本 B 段） | 结构性假设 |
 
-### G. ★ 基础值偏差：§191 修掉了 8 条，剩 3 条是写明了的简化
+### G. ★ 基础值偏差：§191 修掉了 8 条，其余已收口（§438 复核）
 
 §190 补 A 数值时发现"有招式的基础值就和 wiki 不一致"。**这些不能加升档变体**（在错的地基上加层
 只会更错），所以 §191 先修基础，再给它们补升档。
@@ -684,11 +705,11 @@ turn."*）**没做**，而这不是"懒" —— 是今天的载体里**负层数
 `dazed` 是新加的状态牌（Unplayable / Ethereal / 无效果），与 `slimed`、`wound` 同一族 ——
 Sentry 的 Bolt 塞的就是它。
 
-仍然**故意不修**（写在明处的简化，不是漏）：
-
-| 招式 | 我们 | wiki | 为什么留着 |
-|---|---|---|---|
-| `giant_head.glare` / `count` | 12 伤害 + Weak / 26 伤害 | Weak 1（无伤害）/ 13 | 本项目是 **320 HP 的简化版**（§130），招式表跟着简化 |
+**"故意不修"那张表已经清空（§438 复核）**：它唯一还在的 `giant_head` 已在 **§211 按 wiki 补全** ——
+**500 HP（A8 520）**、`Slow`、Count **13**（A3 18）、Glare **1 Weak**（无伤害）、
+It Is Time **30**（A3 40）**每次 +5、上限 60**（A3 70）；前 4 回合（A18 起 3）50/50 Count/Glare、
+同一招不连三次。旧文那句"320 HP 的简化版"是**过期**的，判据：`Monsters.giant_head.MaxHealth = 500`
+与 `giant_head` 的 `Counters.it_is_time_damage = 30`。
 
 > ⚠️ 这里曾经还有一行 `maw.*`（3 招）"自家设计 / wiki 无此页（404）" —— **§212 起已经不成立**：
 > `native/wiki_asc/the_maw.txt` 抓到了页面，四招（Roar / Slam / Nom Nom / Drool）与转移表都按 wiki
@@ -725,15 +746,15 @@ Sentry 的 Bolt 塞的就是它。
 `Module:Ascension`（wiki）列了 20 条，全部**累计**。**14 条**运行层规则各自在阈值两侧各有一条测试
 （`gap_check.py` 的 "consulted somewhere: 14"），**另 6 条**（A2/A3/A4/A17/18/19）靠内容的
 `EACT.ProgramAsc` 变体实现 —— 所以机制层面是 **20/20**。§328 起，"wiki 写了 `{{Asc|N|` 而内容
-缺档"的动作数是 **0**（闸门 `[7b]` 每次验收重比）；`without a variant: 59` 是 wiki 本来就没写升档的
+缺档"的动作数是 **0**（闸门 `[7b]` 每次验收重比）；`without a variant: 60` 是 wiki 本来就没写升档的
 动作，不是缺口。
 
 | # | wiki 效果 | 状态 | 若要做，卡在哪 |
 |---|---|---|---|
 | 1 | 精英出现更多 | **有**（8% → 16%，普通战斗让出 8 点，§189） | — |
-| 2 | 普通敌人伤害提高 | **有**（`EACT.ProgramAsc`，内容覆盖 29 个动作；§193 起可变伤害也在这一档） | — |
-| 3 | 精英伤害提高 | **有**（4 个动作） | — |
-| 4 | Boss 伤害提高 | **有**（3 个动作） | — |
+| 2 | 普通敌人伤害提高 | **有**（`EACT.ProgramAsc`，**57 条变体**；§193 起可变伤害也在这一档） | — |
+| 3 | 精英伤害提高 | **有**（**10 条变体**） | — |
+| 4 | Boss 伤害提高 | **有**（**18 条变体**） | — |
 | 5 | Boss 战后只回复 75% | **有** | — |
 | 6 | 开局掉 10% 生命 | **有** | — |
 | 7 | 普通敌人更硬（生命 + 格挡） | **有** | — |
@@ -755,13 +776,11 @@ Sentry 的 Bolt 塞的就是它。
 （§192 起是列表，能装两个档位），外加一个 `intent.ascensionAtLeast` 条件。分档按**怪的种类**
 （普通 2/17、精英 3/18、Boss 4/19），数字取自 wiki 单页。
 
-⚠️ **覆盖是部分的，而且这个数字由脚本报**：`gap_check.py` 会打印"多少个动作有变体、多少个还没有"
-（当前 48 个动作 / 49 条变体，还有 31 个动作没有）。剩下的动作不是"忘了"，而是**没有 wiki 出处就不写**（`§186` 的教训：抄一个数字
-比留空更贵）。要补的时候照 `native/patch_187_content.py` 的表加一行 + `INV_ASC_VARIANTS` 加一行。
-
-**20 / 20 条全部有机制**（§189 补齐 A1 / A10 / A12 / A20），而且 **A2/3/4 与 A17/18/19 的数值
-已经覆盖 42 / 79 个动作**（§190：13 → 42）。剩下的 37 个里，一部分本来就没有升档（`Does nothing`、
-纯召唤、纯状态），另一部分是 §G 列的基础值不一致 —— 那要先修基础，不是补升档。
+⚠️ **覆盖是部分的，而且这个数字由脚本报**（§438 重算）：`gap_check.py` 现在打印
+**107 个动作有变体 / 128 条变体**，**60 个动作还没有**（"没有"= wiki 那一页根本没写升档，不是忘了 ——
+§186 的教训：抄一个数字比留空更贵）。按档位：A2 **57** 条、A3 **10**、A4 **18**、A9 **3**、
+A17 **21**、A18 **6**、A19 **13**。要补的时候照 `native/patch_187_content.py` 的表加一行 +
+`INV_ASC_VARIANTS` 加一行，然后重跑 `gap_check.py`（**别手抄这几个数**）。
 §194 起 `Boss3` 池有 3 只，所以 A20 的两场可以抽到不同的一对 Boss。
 
 ### F. 前端 / Live2D 需要的 ABI
@@ -793,24 +812,31 @@ Sentry 的 Bolt 塞的就是它。
    Red Slaver 的 5 条规则）。
 2. ~~`Barricade` / `Blur`~~ ✅ **已完成**（§197：`retain_block` / `retain_block_once` 两个 tag +
    两张卡；后者是一次性的，由内核在"它阻止了清空"那一刻摘掉）。
-3. ~~**`Slow`（Giant Head）**~~ ✅ **已完成**（§198：`ScalePercentPerStack` 运算 + `CardPlayed` 推动）。
-   **"下回合多能量"仍缺**：`TurnStartDraw` 这条管线能表达"下回合多抽"（`Draw Reduction` 的反向），
-   但**能量**没有对应管线（`turn_start_refill` 只读配置）—— 那是所有 Energized 类卡与药水的前提。
+3. ~~**`Slow`（Giant Head）**~~ ✅ **已完成**（§198）。
+   ~~**"下回合多抽 / 多能量"**~~ ✅ **已完成**（§333：`standard.energized` /
+   `standard.draw_card_next_turn` —— 内容一行 `PassiveModifiers`（`TurnStartEnergy` / `TurnStartDraw`）
+   + 内核在**抽牌之后**按 `one_shot_turn_start` 标签摘掉。§438 更正：本条旧版写着"能量没有对应管线"，
+   而 `turn_start_refill` 真的有消费者，缺的只是"一次性"那半步）。
 4. ~~**"行动者可以自毁"**（内核）~~ ✅ **已完成**（§200：`vacated_seat` 交接 + `dagger.explode` 自毁）。
    ~~**Looter 的偷钱逃走**~~ ✅ **已完成**（§201：`node.carryAwayStolenGold` +
    `CombatState::gold_carried_away` + `fight_end` 结算）。**工作包 B 到这里全部完成。**
 5. ~~**篝火选项**~~ ✅ **已完成**（§259：六个选项全通 + `Dream Catcher`）。**`Recall` 与红钥匙**
    本身也做了，缺的是第四幕（第 7 条）。
-6. **卡池规模**：红卡与无色都**齐了**（`audit_card_gap.py`：Red 75/75、Colorless 70/70），
-   剩下的 **73 张全是观者**（§A.1），它们成堆挂在姿态 / Mantra / Scry / Retain / `Alpha`→`Omega` 上，
-   所以下一批要按**基建**聚类做。~~**无色货架**（商店里那一排）~~ ✅ **已完成**（§332：
+6. **卡池规模**：**铁甲战士口径 0 缺**（`audit_card_gap.py`：Red 75/75、Colorless 70/70、诅咒与状态齐）。
+   脚本里剩下的 **73 张全是观者**（§A.1）—— **口径外，不做**。~~**无色货架**（商店里那一排）~~ ✅ **已完成**（§332：
    商店四排齐全 —— 有色 5 张按 2/2/1 且随机一张 5 折、无色 2 张贵 20%、药水 3 瓶、遗物 3 件
    最右必为 Shop 档且价格按稀有度）。
 7. **第四幕与钥匙**（运行层）—— 明确的范围外，等前面清完再说；`Recall` 挂在它上面。
 
 ---
 
+
 ## 4. 这份文档怎么保持不烂
+
+* **分工（2026-11 起）**：`README.md` 只回答"现在是什么样、怎么跑起来、**还差哪几条**"——
+  那四条缺口每解决一条就**删掉**，不写"已完成"、不写历史。**所有的"已经对上了什么"、
+  每轮修订的账、被推翻的结论**都住在这份文件里（现状见 §1，历史见 §5）。
+  ⇒ 往 README 里加"上一版写错了什么"是**放错了位置**：那是这里的活。
 
 * 数字：`python -X utf8 native/gap_check.py`（内容/规则）与
   `python -X utf8 native/sts_content_check.py`（内容自洽）。
@@ -864,3 +890,132 @@ Stasis""小兵预置""Collector 死光后不再召唤""Champ 二阶段每回合 
 （同区搬运是 no-op），能看见它的只有 `ExecStats::effects`，而计数器只对"`Count > 1` 且候选更少"的
 **程序**可见 —— 本内容唯一这样的调用在触发器里，宿主不回收它的 stats。修法：给 `Host` 也记一份
 effect 账（§195.9 记录，未做）。
+
+---
+
+## 5. 变更史与现状细节（从 `README.md` 挪来）
+
+> README 只留"当下一句话 + 真没做的条目"。**已经做完的、每次修订的账、被推翻的结论**都在这一节。
+> 读法：想知道"现在有什么"看 §1；想知道"为什么变成这样 / 上一版写错了什么"看这里。
+
+一局完整的路径是通的：**出发 → 塔底祝福 → 地图 → 战斗 / 篝火 / 商店 / `?` 房 / 宝箱 → Boss → 下一幕**，
+三幕骨架，由产品前端 `web-next/` 驱动（旧 `web/index.html` 只作回归夹具）。
+
+| 层 | 现状 |
+|---|---|
+| **战斗内核** | `rd-core` **22** 个源文件、约 **77.8k** 行。出牌/结算/状态/意图/修饰器管线/效果程序 IR（栈式）/选择与目标/**两个指纹**（`hash_golden` 逐字节复刻参考 + `hash_full` 覆盖 model-only 字段）；**零分配、纯整数、`forbid(unsafe_code)`** |
+| **运行层** | `rd-run` **5** 个源文件、约 **18.7k** 行；ABI 层 `rd-wasm` **2** 个源文件、约 **27.5k** 行。地图（15 行 × 7 列 + Boss）、幕、牌组、金币、遗物、药水、奖励屏、商店、事件、篝火、**Ascension 0–20（20/20 条都有机制）**、**存档（单行文本 + CRC）**、**回放（动作序列 + 每步哈希）** |
+| **内容** | **61 怪 / 64 遭遇 / 295 条卡行（155 张基础 + 140 条升级行）/ 149 状态 / 167 敌人动作 / 152 遗物 / 33 药水（满池）/ **36 个事件**（三幕池 13+16+10 = 39 条，跨幕复用 3 条；111 个 `EVND` 段）/ 10 张起始牌**；**107 个动作有升阶变体**（128 个变体；**60 个动作 wiki 没有出处**）。编译成 190,560 B 的 `rdcf` 镜像（core 镜像 152,752 B）。⚠️ 这些数字由 `native/gap_check.py` 的 pastable 区块生成，**别手抄**；"还差哪些**牌**"由 `native/audit_card_gap.py` 与 wiki 卡表逐张对账（见 §A.1） |
+| **前端** | 产品 `web-next/`；旧 `index.html`（战斗 + 运行层 + 存档 + 回放）/ `map.html` 作回归夹具；`wasm32` + **148** 个 `i32` 的战斗观察向量（`OFF_RESERVED + 8`；另有 19 个 slot 的运行层观察）、一组 `rd_env_*` / `rd_run_*` 导出（`web/smoke.mjs` 有一张手抄的 `REQUIRED` 表**逐条**对账，加导出必须同时改两处） |
+| **RL 环境** | `rd_env_*` ABI（`docs/spec/env-abi.md`）+ Python `ctypes` 封装（多进程、批量观察） |
+| **裸机** | `riscv32imac-unknown-none-elf` 真链接成 ELF，镜像占用有闸门 |
+
+**还不能**（诚实清单，逐条与 wiki 比对过；数字都由 `native/gap_check.py`、
+`native/audit_card_gap.py` 与 `native/audit_asc_gap.py` 重算，见本文 §2 / §A.1）。
+
+> 这一节只写**当前**的缺口。已经做完的条目**一律删掉** —— 留着会让人以为还得再做一次，
+> 比漏写更坏（§233 / §257 / §258 各清过一批）。
+
+* **卡牌**：**铁甲战士口径 0 缺** —— 红卡 **75 / 75（齐）**、无色 **70 / 70（齐）**、诅咒与状态齐。
+  `native/audit_card_gap.py --offline` 现在打印 `in-scope missing: 73`，但那 73 张**全是观者（紫）**：
+  口径外，**不算缺口**（口径口径见 §0；脚本的 `in-scope` = Red+Colorless+Curse+Status，
+  比本项目的口径宽一档）。
+* **篝火**：**六个选项全通**（§259）—— Rest / Smith / **Recall**（红钥匙）/ **Lift**（`Girya`，
+  最多 3 次、之后每场战斗带这些力量）/ **Toke**（`Peace Pipe`，删牌免费）/ **Dig**（`Shovel`，
+  只抽 Common/Uncommon/Rare）；`Coffee Dripper` / `Mark of the Bloom` 关 Rest、`Fusion Hammer` 关
+  Smith、`Dream Catcher` 让休息额外给一次卡牌奖励。仍缺的是**第四幕本身**（红钥匙的用处）。
+* **遗物**：按**归属**算 —— wiki 的 Ironclad 专属 11 件 + Shared 153 件 = **口径内 164 件，我们有 144**。
+  真正的**功能缺口只有 3 件**：`bottled_flame` / `bottled_lightning` / `bottled_tornado`（拾取时把一张牌
+  **绑进开场手**，缺这个载体）。其余 17 件是**明确不做**：`prismatic_shard`（会引入别的角色的牌）、
+  `necronomicon`（不做）、`circlet` 两件 + **Blight 13**（无尽模式）。**29 件别的角色专属遗物不算缺口**
+  （Defect 9 / Silent 5 / Watcher 7 还缺，另有 8 件我们已经做了、口径外）。
+  账由 `native/audit_relic_gap.py`（`MISSING: 41` / `METADATA: 0` / `内核不认识: 0`）**现算**，
+  逐条（含**归属**列）在 `docs/relic-inventory.md`（生成物，`--write` 重写）。
+  ⚠️ 上一版写着"铁甲战士缺口只剩 `tingsha`/`tough_bandages`/`golden_eye`" —— **错的**：那三件是
+  Silent / Watcher 专属，口径外；真正的口径内缺口是 `bottled_*` 三件。
+* **事件**：**36 条**（三幕池 13+16+10 = 39 条；`golden_idol` / `ancient_forge` /
+  `purification_shrine` 跨幕复用，111 个 `EVND` 段）。**剧情分支是真树**（`EVND` 段表 + `EV.Entry`，
+  选项数不固定），选项支持条件（`Requires` / `RequiresAsc`）、按类型的选牌问句
+  （`the_library` 20 选 1、`sensory_stone`、`falling` 的按类型删牌）、事件中途开战斗
+  （`dead_adventurer` / `mysterious_sphere` / `colosseum`）、以及 A15 的糟化分支。
+  **与 wiki 的 31 条相比是 29 条**：Act 1 **11/11**、Act 2 **13/13**、Act 3 **7/7** ——
+  唯一明确不做的是 `cursed_tome`（`necronomicon` 不在范围）。**事件级条件**（"这条事件出不出
+  现"）与 `N'loth` 的两件**随机候选遗物**都已做（§331）。逐条见 `docs/event-gaps.md`。
+* **状态**：**铁甲战士口径没有缺口**。上一版这里写着"缺下一回合多抽 / 多能量" —— **已过期**：
+  `standard.energized` / `standard.draw_card_next_turn` 的**一次性**语义在 §333 落地了
+  （内容一行 `PassiveModifiers` + 内核在**抽牌之后**摘掉，`one_shot_turn_start`）。
+  口径外的是 Poison / Focus / Orbs / Stance / Scry（别的角色的语言）。
+* **Ascension**：**20/20 条都有机制**（14 条运行层规则 + 6 条走 `EACT.ProgramAsc`）；A7/A8/A9 的
+  生命值按 wiki 的 `AscHP` 逐条钉住（§206，`INV_ASC_HP`），**档位属于怪物、不属于池子**
+  （§315/§327：`Sentry` 钉 A8，两只 Slaver 钉 A7）。数据侧：**107 个动作有升档变体
+  （128 个变体）**，其余 **59 个**动作 wiki 没有出处（`gap_check.py` 打印 `without a variant: 59`）。
+  **wiki 写了 `{{Asc|N|` 而内容缺档的动作是 0 条** —— 这条由验收闸门 `[7b]`
+  （`sts_content_check.py` 的 `check_wiki_asc_levels`）每次重比一遍；人跑的对账是
+  `python -X utf8 native/audit_asc_gap.py`（§330 修好了它"只读第一个档位"的解析 bug，
+  现在 MISSING/MISMATCH 都是 0，剩下的 4 条 EXTRA 是 `Thievery` 的 A17 写在招式计数器里）。
+* **敌人**：**61 怪 / 64 遭遇**；三幕的**精英与 Boss 池**都是 wiki 的三选一（各 3 条），
+  **Act 1 普通池 17 条**、**Act 2 普通池 13 条**（wiki 13/13）、**Act 3 普通池 10 条**
+  （wiki 10/10）—— 我们**没有** Easy/Hard 的两段式，只用一个带权重的单池，
+  这是与 wiki 的已知偏差。已知的**简化**（写明在
+  `AiNote` 里，不是漏）：~~`giant_head` 320 HP 简化版~~ **已按 wiki 补全**（500 HP、A8 520、
+  Count 13 / Glare 1 Weak / It Is Time 30→+5 上限 60，§211 起；旧文那句是**过期**的）、`EncounterTables`
+  的组成是**固定行**（wiki 的"红或绿虱子"这种随机组成靠多条同权行近似）；A17/A18 的附加效果
+  （多一层 Frail / 多 1 张 Wound / 多 1 力量）已经逐条落地并由闸门 `[7b]` 钉住。逐条见
+  `docs/sts-wiki-gap.md` §D.3。
+* **仍缺的机制**（不是内容行，是载体）：口径内**只剩一条** —— **第四幕与红钥匙的用处**
+  （`Recall` 有实现，但 §383 起**故意不提供**：钥匙的唯一用途是第四幕）。
+  上一版列的另外四条**都已经做完**，逐条给判据：
+  * **事件级条件**（"这条事件出不出现"）：事件池的行上带 `MinFloor` / `MaxFloor` / `MinGold` /
+    `Requires` / `RequiresAny`（读 `EventTables` 的键即可见，见 `docs/event-gaps.md`）；
+  * **"任选一件遗物失去"**：`nloth` 节点是 `RelicOffer: 2` + `relic_lose:@0|@1` 两个选项；
+  * **"下一回合多抽 / 多能量"**：`standard.energized` / `standard.draw_card_next_turn`（§333）；
+  * **敌人侧逃跑**：内核的 `CombatantLifecycleState::Escaped` + "主人死则随从逃"
+    （`exec.rs` 的 `Escaped` 分支与 `Escaped` beat）。
+  Boss 分裂/相位与 A17/18/19 的招式表**已收口**（§327–§329，`[7b]` 每次验收重比 wiki 的档位）。
+  逐条见本文 §2 / §A.1 §2。
+* **第四幕与钥匙**：没有。`Recall` 就挂在它上面。
+
+### 5.1 之前那一轮改了什么（§308–§330，`094d34e^..7b32823`；之后到 §438 的账见 §2.2）
+
+这一轮是**流程与保真**，不是新内容层：
+
+* **运行层**：`RunState` 的 18 个漏网字段补齐 + 一条 `state-fields` 闸门（§308）；
+  拾取类遗物的原子性（§309）；`orange_pellets` 的"清负面状态"（§310）。
+* **遭遇与怪物**：Act 2 普通池 3 → **13/13**（§311–§314）、Act 3 **10/10**（§316–§317）、
+  Act 1 硬池三场（§275）、组合槽（§277）、`(monster, tier)` 的 HP 建模（§315）。
+* **事件**：`EVND` 段表 + 概率 + 条件 + 按类型的选牌问句 + 事件中途开战斗，
+  三幕 **28/31**（§318–§325，逐条见 `docs/event-gaps.md`）。
+* **战斗语义的三处偏差收口**（§326）：`parasite` 的移除惩罚、`mark_of_the_bloom` 的**战斗内**
+  治疗拦截、`Doubt` 的回合末时序（顺序改成 ③④①②，Weak 留到下一回合）。
+* **敌人保真**：四条精英组合遭遇的升档数值（§327）、A17/18/19 招式表（§328，
+  现在有闸门 `[7b]` 每次重比 wiki 的 `{{Asc|N|`）、六个 Boss 的相位规则（§329–§330）。
+* **这一轮挖出的两个真 bug**：`The Champ` 二阶段**每回合都 Execute**（`champ_exec` 从没被程序
+  回写过，判据手设了它 —— §330）；`Relics` 里 `mutagenic_strength` **重复一行**（§330，
+  顺带加了一道"段内 id 不许重复"的闸门 `[7g]`）。
+
+### 5.2 §331–§438 都干了什么（§2.1 之后的账）
+
+按**主题**分，不是流水账（逐条在 `docs/port-plan.md`）：
+
+* **事件与商店收口**：事件级条件（`Requires` / `RequiresAny`）+ `N'loth`（§331、§339）、商店四排
+  （无色 / 药水 / 遗物）与价格时序（§332、§338、§340、§342、§343）。
+* **指纹与审计**：`hash_full` 纳入 model-only 字段并接进回放判据（§334–§336）、机制审计从"一个个试"
+  换成**可重跑的扫描**（§410–§414）、改动影响面 + 出生血量上限（§419）。
+* **新前端 P0–P7 + 素材**：ABI 基线（§350）、R3F 战场（§351–§355）、适配器与主页面（§356–§358）、
+  中文映射（§359）、P3–P7 的闭环/演出/移动端/部署（§363–§367）、素材流水线（§369）、幕间与幕布
+  （§370–§371）、产物入库 + 自动存档（§372）、回放导出/导入（§373）、**端口自检**（§375）。
+* **玩家报障的六轮修复**（每条都有复现 + 闸门）：模型对画出来错（§376）、宽度塌/悬浮窗/定向牌（§381–§384）、
+  三哨兵相位 / 掷骰伤害 / 史莱姆分裂（§385–§391）、商店排版 / 存档回不来（§392–§396）、
+  狂怒不过期 / 铃铛不给遗物（§400–§409）、Guardian 模式转换 + 敌人格挡（§422）。
+* **本轮（§417–§438）修的真 bug**：战斗内回放覆盖每一步（§416）、存档 vs 回放说清 + 修掉一条**假绿**（§417）、
+  出生状态 / 出生血量上限（§418–§419）、手牌命中面（§420）、大史莱姆不该分裂（§421）、
+  回放头带 commit（§426）、药水那笔账 + 回放写文件（§427）、**候选表装不下弃牌堆**（§428）、
+  报错链两处（§429）、**节目中途抛错不再丢已入队的效果**（§430）、攻击药水目标读活的名单（§432）、
+  **F3/F4/F5/F6 四条系统性审查**（§433–§436：产品序列进内核、抽签定义域响亮、队列所有权、
+  抛错后的相位规格）、**同名第二只拿不到掷骰**（§437，玩家"虫子不蜷缩"）、
+  **观察弱点复查**（§438：牌对，页面与条件同源，假象是回合中意图会翻转）。
+
+---
+
+
+---
