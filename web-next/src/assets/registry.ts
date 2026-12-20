@@ -49,18 +49,19 @@ const unknown = new Set<string>();
 
 /** 清单 → 素材；缺失时降级（确定性：同一个 id 每次降级到同一个原型）。 */
 export function enemyLook(id: string): EnemyLook {
-  const entry: EnemyAsset | undefined = ENEMY_ASSETS[id];
+  const baseId = id.replace(/#\d+$/, "");
+  const entry: EnemyAsset | undefined = ENEMY_ASSETS[baseId];
   // §398：种子必须与生成器一致 —— 那边是 `stable_hash(id + '|p')`。
   // 少了这个后缀，同一个 id 在"清单里"与"降级时"会落到**不同调色板**（哈希修好了也没用）。
-  const paletteIndex = entry?.palette ?? stableHash(`${id}|p`) % PALETTES.length;
-  const archetype = entry?.archetype ?? ARCHETYPES[stableHash(id) % ARCHETYPES.length];
+  const paletteIndex = entry?.palette ?? stableHash(`${baseId}|p`) % PALETTES.length;
+  const archetype = entry?.archetype ?? ARCHETYPES[stableHash(baseId) % ARCHETYPES.length];
   const figure = FIGURES[archetype];
-  if (!entry) unknown.add(`enemy:${id}`);
+  if (!entry) unknown.add(`enemy:${baseId}`);
   if (!figure) {
     // 清单引用了一个**几何目录里不存在**的原型：这不是"缺素材"，是生成器/目录漂了。
     unknown.add(`archetype:${archetype}`);
     return {
-      id,
+      id: baseId,
       archetype: "slime",
       figure: FIGURES.slime,
       palette: PALETTES[paletteIndex],
@@ -70,7 +71,7 @@ export function enemyLook(id: string): EnemyLook {
     };
   }
   return {
-    id,
+    id: baseId,
     archetype,
     figure,
     palette: PALETTES[paletteIndex],

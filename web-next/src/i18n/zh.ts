@@ -2068,6 +2068,51 @@ const zh = {
   },
   "transient": {
    "name": "倏忽魔"
+  },
+  "bear": {
+   "name": "熊"
+  },
+  "blue_slaver": {
+   "name": "蓝衣奴隶贩子"
+  },
+  "fat_gremlin": {
+   "name": "胖地精"
+  },
+  "louse_green": {
+   "name": "绿色虱虫"
+  },
+  "louse_red": {
+   "name": "红色虱虫"
+  },
+  "mystic": {
+   "name": "神秘学家"
+  },
+  "pointy": {
+   "name": "尖头"
+  },
+  "romeo": {
+   "name": "罗密欧"
+  },
+  "sentry_1": {
+   "name": "哨卫"
+  },
+  "sentry_2": {
+   "name": "哨卫"
+  },
+  "sentry_3": {
+   "name": "哨卫"
+  },
+  "sneaky_gremlin": {
+   "name": "卑鄙地精"
+  },
+  "spire_growth": {
+   "name": "尖塔生长物"
+  },
+  "taskmaster": {
+   "name": "监工"
+  },
+  "the_champ": {
+   "name": "第一勇士"
   }
  },
  "statuses": {

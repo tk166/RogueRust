@@ -37,6 +37,7 @@ export function badgeSvgUrl(kind: BadgeKind, id: string): string | null {
 
 /** Returns the 3D GLB path for a known enemy content ID, or `null` for abstract archetype previews. */
 export function enemyGlbUrl(defId: string): string | null {
-  if (!defId || !(defId in ENEMY_ASSETS)) return null;
-  return `./assets/3d/${defId}.glb`;
+  const baseId = defId.replace(/#\d+$/, "");
+  if (!baseId || !(baseId in ENEMY_ASSETS)) return null;
+  return `./assets/3d/${baseId}.glb`;
 }

@@ -69,6 +69,13 @@ function entry(table: I18nTable, id: string): Entry | null {
       return { name: base.name + plus, text: base.text };
     }
   }
+  // 同种多怪实例后缀（`fungi_beast#2` / `darkling#3`）：剥掉 `#N` 查怪物中文名。
+  if (table === "monsters") {
+    const bare = id.replace(/#\d+$/, "");
+    if (bare !== id && table_[bare]) {
+      return table_[bare];
+    }
+  }
   fallbacks[table].add(id);
   return null;
 }

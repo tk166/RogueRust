@@ -237,18 +237,22 @@ export function viewFromWasm(snapshot: CombatSnapshot, names: WasmNames, epoch =
     // 副作用是好的：`layout.enemies` 里没有它 ⇒ 拖牌不会命中它（它本来也不是合法目标）。
     enemies: snapshot.enemies
       .filter((enemy) => enemy.alive)
-      .map((enemy) => ({
-        slot: enemy.slot,
-        id: `enemy-${enemy.slot}`,
-        defId: names.enemyName(enemy.slot),
-        name: displayName("monsters", names.enemyName(enemy.slot)),
-        hp: enemy.hp,
-        hpMax: enemy.hpMax,
-        block: enemy.block,
-        alive: enemy.alive,
-        intent: intentText(enemy.intentKind, enemy.intentDamage),
-        statuses: viewStatuses(names, enemy.slot),
-      })),
+      .map((enemy) => {
+        // 同种多怪时内核会给实例 id 加 `#2`/`#3` 后缀（如 `fungi_beast#2`），剥掉后查定义表与素材表。
+        const baseDefId = names.enemyName(enemy.slot).replace(/#\d+$/, "");
+        return {
+          slot: enemy.slot,
+          id: `enemy-${enemy.slot}`,
+          defId: baseDefId,
+          name: displayName("monsters", baseDefId),
+          hp: enemy.hp,
+          hpMax: enemy.hpMax,
+          block: enemy.block,
+          alive: enemy.alive,
+          intent: intentText(enemy.intentKind, enemy.intentDamage),
+          statuses: viewStatuses(names, enemy.slot),
+        };
+      }),
     hand,
     turn: snapshot.turn,
     round: snapshot.round,
