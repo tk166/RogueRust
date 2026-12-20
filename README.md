@@ -6,14 +6,14 @@
 
 > **👉 [https://tk166.github.io/RogueRust/](https://tk166.github.io/RogueRust/)**
 >
-> 纯静态网页（HTML/JS/CSS + 1.38 MB 单线程 WASM + 2D/3D 美术资产），无需后端、打开浏览器即玩；由 [.github/workflows/pages.yml](.github/workflows/pages.yml) 自动发布 `web-next/dist/`。
+> 纯静态网页（HTML/JS/CSS + 仅 **1.32 MB** 单线程 WASM 内核 + 2D/3D 美术资产），无需后端、打开浏览器即玩；由 [.github/workflows/pages.yml](.github/workflows/pages.yml) 自动发布 `web-next/dist/`。
 
 ---
 
 ## ✨ Showcase 特性一览
 
 * **完整铁甲战士（Ironclad）三幕玩法**：75 张红卡 + 无色 / 诅咒 / 状态（295 张含升级卡行）、61 种怪物、64 场遭遇、152 件遗物、33 种药水、36 个事件、Ascension A0–A20、塔底祝福 / 地图 / 战斗 / 奖励 / 商店 / 篝火 / 宝箱 / Boss 换幕全流程打通。
-* **确定性 Rust 内核（`rd-core` + `rd-run` → `rd_wasm.wasm`）**：`no_std`、零堆分配、纯整数定点运算、`forbid(unsafe_code)`、命名随机流与状态指纹；同一种子 + 同一串操作逐字节复现，支持单行存档导入/导出与 `RDR1` 回放校验；同时兼容 RISC-V 裸机编译与 Python RL 环境（`ctypes`）。
+* **嵌入式风格确定性 Rust 内核（`rd-core` + `rd-run` → `rd_wasm.wasm` 仅 1.32 MB）**：内核延续嵌入式开发约束——`no_std`、零堆分配、纯整数定点运算、`forbid(unsafe_code)`、命名随机流与状态指纹，将完整三幕规则与内容镜像直接打包进 **1.32 MB**（1,383,757 B）的单体 WASM；同一种子 + 同一串操作逐字节复现，支持单行存档导入/导出与 `RDR1` 回放校验，同时兼容 RISC-V 裸机编译与 Python RL 环境（`ctypes`）。
 * **定制 2D + 3D 美术全量接入**：
   * **3D 三渲二角色**：鲸鱼娘主角（`hero_whale_girl.glb`，7 套战斗动画）与全部 **61 种敌人 GLB**，统一采用 2.5 阶粉彩赛璐璐着色器 + 平滑法线描边 + 24fps 漫画定格动画。
   * **2D 透明矢量资产**：全量 **414 张透明 SVG**（卡牌、遗物、药水、可见状态图标），无底色直接贴合于全站统一的低饱和粉彩牌面（攻击 / 技能 / 能力 / 无色 / 诅咒）。
