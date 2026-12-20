@@ -2649,7 +2649,7 @@ const zh = {
   },
   "standard.spore_cloud": {
    "name": "孢子云",
-   "text": "死亡时给凶手 2 层虚弱。"
+   "text": "死亡时给凶手等同层数的易伤。"
   },
   "standard.stasis": {
    "name": "停滞",

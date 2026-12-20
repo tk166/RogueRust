@@ -31,59 +31,102 @@ export function Hud({
 }: HudProps) {
   return (
     <Fullscreen flexDirection="column" justifyContent="space-between" padding={12}>
-      {/* 顶栏：HP / 格挡 / 能量 / 回合 */}
-      <Container flexDirection="row" gap={10} alignItems="center">
-        <Container backgroundColor="#101820" borderRadius={8} paddingX={12} paddingY={8}>
-          <Text fontSize={18} color="#ff9d8a" fontWeight="bold">
+      {/* 顶栏：HP / 格挡 / 能量 / 回合（全部禁止换行，BLK 加宽保证多位数单行显示） */}
+      <Container flexDirection="row" gap={10} alignItems="center" flexWrap="wrap">
+        <Container
+          backgroundColor="#101820"
+          borderRadius={8}
+          paddingX={14}
+          paddingY={8}
+          minWidth={128}
+          flexShrink={0}
+          justifyContent="center"
+        >
+          <Text fontSize={18} color="#ff9d8a" fontWeight="bold" whiteSpace="pre">
             {`HP ${hp}/${maxHp}`}
           </Text>
         </Container>
-        <Container backgroundColor="#101820" borderRadius={8} paddingX={12} paddingY={8}>
-          <Text fontSize={18} color="#8ac6ff" fontWeight="bold">
+        <Container
+          backgroundColor="#101820"
+          borderRadius={8}
+          paddingX={18}
+          paddingY={8}
+          minWidth={116}
+          flexShrink={0}
+          justifyContent="center"
+        >
+          <Text fontSize={18} color="#8ac6ff" fontWeight="bold" whiteSpace="pre">
             {`BLK ${block}`}
           </Text>
         </Container>
-        <Container backgroundColor="#101820" borderRadius={8} paddingX={12} paddingY={8}>
-          <Text fontSize={18} color="#ffd166" fontWeight="bold">
+        <Container
+          backgroundColor="#101820"
+          borderRadius={8}
+          paddingX={14}
+          paddingY={8}
+          minWidth={98}
+          flexShrink={0}
+          justifyContent="center"
+        >
+          <Text fontSize={18} color="#ffd166" fontWeight="bold" whiteSpace="pre">
             {`EN ${energy}/${maxEnergy}`}
           </Text>
         </Container>
-        <Container backgroundColor="#101820" borderRadius={8} paddingX={12} paddingY={8}>
-          <Text fontSize={16} color="#b8c7d6">
+        <Container
+          backgroundColor="#101820"
+          borderRadius={8}
+          paddingX={14}
+          paddingY={8}
+          minWidth={98}
+          flexShrink={0}
+          justifyContent="center"
+        >
+          <Text fontSize={16} color="#b8c7d6" whiteSpace="pre">
             {`TURN ${turn}`}
           </Text>
         </Container>
       </Container>
 
-      {/* 底栏：结束回合 + 设置。phase 显示在这里，方便肉眼确认状态机在哪一档。 */}
-      <Container flexDirection="row" gap={10} justifyContent="flex-end" alignItems="center">
-        <Container backgroundColor="#0d141b" borderRadius={8} paddingX={10} paddingY={6}>
-          <Text fontSize={13} color="#6f8ba8">
-            {`phase: ${phase}`}
-          </Text>
-        </Container>
+      {/* 右下角独立醒目大号「结束回合」按钮：与左下角设置彻底分离，且避开手牌扇形区防误触 */}
+      <Container
+        positionType="absolute"
+        positionRight={18}
+        positionBottom={18}
+        backgroundColor="#2c5e34"
+        borderRadius={14}
+        borderWidth={2.5}
+        borderColor="#9ee88f"
+        paddingX={24}
+        paddingY={14}
+        minWidth={154}
+        justifyContent="center"
+        alignItems="center"
+        onClick={onEndTurn}
+        hover={{ backgroundColor: "#3a7a44", borderColor: "#c8ffba" }}
+      >
+        <Text fontSize={21} color="#f0ffea" fontWeight="bold" whiteSpace="pre">
+          END TURN
+        </Text>
+      </Container>
+
+      {/* 左下角低调底栏：phase 与 SETTINGS 单独靠左，彻底与右侧 END TURN 隔离 */}
+      <Container flexDirection="row" gap={10} justifyContent="flex-start" alignItems="center">
         <Container
           backgroundColor="#1b2733"
           borderRadius={8}
           paddingX={14}
           paddingY={8}
+          flexShrink={0}
           onClick={onOpenModal}
           hover={{ backgroundColor: "#243543" }}
         >
-          <Text fontSize={16} color="#cfe0ef" fontWeight="bold">
+          <Text fontSize={15} color="#cfe0ef" fontWeight="bold" whiteSpace="pre">
             SETTINGS
           </Text>
         </Container>
-        <Container
-          backgroundColor="#2b3a24"
-          borderRadius={8}
-          paddingX={14}
-          paddingY={8}
-          onClick={onEndTurn}
-          hover={{ backgroundColor: "#3b5230" }}
-        >
-          <Text fontSize={16} color="#d6f5c8" fontWeight="bold">
-            END TURN
+        <Container backgroundColor="#0d141b" borderRadius={8} paddingX={10} paddingY={6} flexShrink={0}>
+          <Text fontSize={13} color="#6f8ba8" whiteSpace="pre">
+            {`phase: ${phase}`}
           </Text>
         </Container>
       </Container>

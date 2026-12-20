@@ -546,7 +546,7 @@
       "Id": "standard.spore_cloud",
       "PackageId": "sts",
       "NameKey": "Spore Cloud",
-      "DescriptionKey": "When this combatant dies, apply 2 Weak to whoever killed it.",
+      "DescriptionKey": "When this combatant dies, apply Vulnerable equal to its stacks to whoever killed it.",
       "Polarity": "Buff",
       "UsesStacks": true,
       "UsesDuration": false,
@@ -575,12 +575,21 @@
                   }
                 },
                 "StatusDefinitionId": {
-                  "value": "standard.weak"
+                  "value": "standard.vulnerable"
                 },
                 "Stacks": {
-                  "kind": "const",
+                  "kind": "combatantStatusStacks",
                   "value": {
-                    "Value": 2
+                    "Selector": {
+                      "kind": "sel.source",
+                      "value": {
+                        "Cardinality": "ZeroOrOne",
+                        "RequiredContextCapabilities": "Source"
+                      }
+                    },
+                    "StatusId": {
+                      "value": "standard.spore_cloud"
+                    }
                   }
                 },
                 "DurationTurns": 0,
@@ -615,7 +624,7 @@
       "Id": "standard.enrage",
       "PackageId": "sts",
       "NameKey": "Enrage",
-      "DescriptionKey": "Whenever a Skill is played, gains 2 Strength.",
+      "DescriptionKey": "Whenever a Skill is played, gains Strength equal to its stacks.",
       "Polarity": "Buff",
       "UsesStacks": true,
       "UsesDuration": false,
@@ -656,9 +665,18 @@
                       "value": "standard.strength"
                     },
                     "Stacks": {
-                      "kind": "const",
+                      "kind": "combatantStatusStacks",
                       "value": {
-                        "Value": 2
+                        "Selector": {
+                          "kind": "sel.source",
+                          "value": {
+                            "Cardinality": "ZeroOrOne",
+                            "RequiredContextCapabilities": "Source"
+                          }
+                        },
+                        "StatusId": {
+                          "value": "standard.enrage"
+                        }
                       }
                     },
                     "DurationTurns": 0,
@@ -993,14 +1011,7 @@
                           "Value": 28
                         }
                       },
-                      "Statuses": [
-                        {
-                          "StatusDefinitionId": {
-                            "value": "standard.spore_cloud"
-                          },
-                          "Stacks": 1
-                        }
-                      ]
+                      "Statuses": []
                     }
                   },
                   {
@@ -1020,14 +1031,7 @@
                           "Value": 28
                         }
                       },
-                      "Statuses": [
-                        {
-                          "StatusDefinitionId": {
-                            "value": "standard.spore_cloud"
-                          },
-                          "Stacks": 1
-                        }
-                      ]
+                      "Statuses": []
                     }
                   }
                 ]
@@ -8726,14 +8730,7 @@
                               "Value": 28
                             }
                           },
-                          "Statuses": [
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.metallicize"
-                              },
-                              "Stacks": 3
-                            }
-                          ]
+                          "Statuses": []
                         }
                       },
                       {
@@ -8759,14 +8756,7 @@
                               "Value": 28
                             }
                           },
-                          "Statuses": [
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.metallicize"
-                              },
-                              "Stacks": 3
-                            }
-                          ]
+                          "Statuses": []
                         }
                       },
                       {
@@ -8885,14 +8875,7 @@
                               "Value": 28
                             }
                           },
-                          "Statuses": [
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.spore_cloud"
-                              },
-                              "Stacks": 1
-                            }
-                          ]
+                          "Statuses": []
                         }
                       },
                       {
@@ -8918,14 +8901,7 @@
                               "Value": 28
                             }
                           },
-                          "Statuses": [
-                            {
-                              "StatusDefinitionId": {
-                                "value": "standard.spore_cloud"
-                              },
-                              "Stacks": 1
-                            }
-                          ]
+                          "Statuses": []
                         }
                       },
                       {
@@ -38773,10 +38749,10 @@
       "Id": "gremlin_nob.bellow",
       "PackageId": "sts",
       "NameKey": "Bellow",
-      "DescriptionKey": "Bellow - 2 Strength",
+      "DescriptionKey": "Bellow - 2 Enrage",
       "Intent": {
         "Kind": "Buff",
-        "Label": "Bellow - 2 Strength"
+        "Label": "Bellow - 2 Enrage"
       },
       "Program": {
         "Id": {
@@ -38793,7 +38769,7 @@
               }
             },
             "StatusDefinitionId": {
-              "value": "standard.strength"
+              "value": "standard.enrage"
             },
             "Stacks": {
               "kind": "const",
@@ -38827,7 +38803,7 @@
                   }
                 },
                 "StatusDefinitionId": {
-                  "value": "standard.strength"
+                  "value": "standard.enrage"
                 },
                 "Stacks": {
                   "kind": "const",
@@ -58153,7 +58129,6 @@
               "MaxHealth": 42
             }
           ],
-          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -58195,14 +58170,7 @@
               "value": "acid_slime_m.lick"
             }
           ],
-          "StartingStatuses": [
-            {
-              "StatusDefinitionId": {
-                "value": "standard.spore_cloud"
-              },
-              "Stacks": 1
-            }
-          ],
+          "StartingStatuses": [],
           "Position": null,
           "IntentRules": [],
           "DisplayName": "Acid Slime (M)",
@@ -58224,14 +58192,7 @@
               "value": "spike_slime_s.tackle"
             }
           ],
-          "StartingStatuses": [
-            {
-              "StatusDefinitionId": {
-                "value": "standard.thorns"
-              },
-              "Stacks": 3
-            }
-          ],
+          "StartingStatuses": [],
           "Position": null,
           "IntentRules": [],
           "DisplayName": "Spike Slime (S)",
@@ -58674,7 +58635,14 @@
               "value": "shelled_parasite.double_strike"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.plated_armor"
+              },
+              "Stacks": 14
+            }
+          ],
           "Position": 0,
           "IntentRules": [],
           "DisplayName": "Shelled Parasite",
@@ -58962,7 +58930,7 @@
           "StartingStatuses": [
             {
               "StatusDefinitionId": {
-                "value": "standard.strength"
+                "value": "ritual"
               },
               "Stacks": 3,
               "Asc": [
@@ -59570,14 +59538,7 @@
               "value": "gremlin_leader.summon"
             }
           ],
-          "StartingStatuses": [
-            {
-              "StatusDefinitionId": {
-                "value": "standard.enrage"
-              },
-              "Stacks": 1
-            }
-          ],
+          "StartingStatuses": [],
           "Position": 0,
           "IntentRules": [],
           "DisplayName": "Gremlin Leader",
@@ -60159,14 +60120,7 @@
               "value": "fat_gremlin.smash"
             }
           ],
-          "StartingStatuses": [
-            {
-              "StatusDefinitionId": {
-                "value": "standard.enrage"
-              },
-              "Stacks": 1
-            }
-          ],
+          "StartingStatuses": [],
           "Position": 0,
           "IntentRules": [],
           "DisplayName": "Fat Gremlin",
@@ -60700,7 +60654,14 @@
               "value": "fungi_beast.grow"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.spore_cloud"
+              },
+              "Stacks": 2
+            }
+          ],
           "Position": 0,
           "IntentRules": [],
           "DisplayName": "Fungi Beast",
@@ -64705,7 +64666,14 @@
               "value": "fungi_beast.grow"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.spore_cloud"
+              },
+              "Stacks": 2
+            }
+          ],
           "Position": 0,
           "IntentRules": [],
           "DisplayName": "Fungi Beast",
@@ -64730,7 +64698,14 @@
               "value": "fungi_beast.grow"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.spore_cloud"
+              },
+              "Stacks": 2
+            }
+          ],
           "Position": 1,
           "IntentRules": [],
           "DisplayName": "Fungi Beast",
@@ -64936,14 +64911,7 @@
               "value": "spike_slime_s.tackle"
             }
           ],
-          "StartingStatuses": [
-            {
-              "StatusDefinitionId": {
-                "value": "standard.thorns"
-              },
-              "Stacks": 3
-            }
-          ],
+          "StartingStatuses": [],
           "Position": 0,
           "IntentRules": [],
           "DisplayName": "Spike Slime (S)",
@@ -64965,14 +64933,7 @@
               "value": "spike_slime_s.tackle"
             }
           ],
-          "StartingStatuses": [
-            {
-              "StatusDefinitionId": {
-                "value": "standard.thorns"
-              },
-              "Stacks": 3
-            }
-          ],
+          "StartingStatuses": [],
           "Position": 1,
           "IntentRules": [],
           "DisplayName": "Spike Slime (S)",
@@ -64994,14 +64955,7 @@
               "value": "spike_slime_s.tackle"
             }
           ],
-          "StartingStatuses": [
-            {
-              "StatusDefinitionId": {
-                "value": "standard.thorns"
-              },
-              "Stacks": 3
-            }
-          ],
+          "StartingStatuses": [],
           "Position": 2,
           "IntentRules": [],
           "DisplayName": "Spike Slime (S)",
@@ -65902,14 +65856,7 @@
                   "value": "acid_slime_m.lick"
                 }
               ],
-              "StartingStatuses": [
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.spore_cloud"
-                  },
-                  "Stacks": 1
-                }
-              ],
+              "StartingStatuses": [],
               "IntentRules": [],
               "DisplayName": "Acid Slime (M)",
               "Rolls": [],
@@ -65934,14 +65881,7 @@
                   "value": "spike_slime_m.lick"
                 }
               ],
-              "StartingStatuses": [
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.metallicize"
-                  },
-                  "Stacks": 3
-                }
-              ],
+              "StartingStatuses": [],
               "IntentRules": [],
               "DisplayName": "Spike Slime (M)",
               "Rolls": [],
@@ -66476,7 +66416,14 @@
                   "value": "fungi_beast.grow"
                 }
               ],
-              "StartingStatuses": [],
+              "StartingStatuses": [
+                {
+                  "StatusDefinitionId": {
+                    "value": "standard.spore_cloud"
+                  },
+                  "Stacks": 2
+                }
+              ],
               "IntentRules": [],
               "DisplayName": "Fungi Beast",
               "Rolls": [],
@@ -66516,7 +66463,6 @@
                   "MaxHealth": 42
                 }
               ],
-              "StartingBlock": 6,
               "StartingBlockAsc": [
                 {
                   "AscensionMin": 17,
@@ -66904,14 +66850,7 @@
                   "value": "acid_slime_m.lick"
                 }
               ],
-              "StartingStatuses": [
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.spore_cloud"
-                  },
-                  "Stacks": 1
-                }
-              ],
+              "StartingStatuses": [],
               "IntentRules": [],
               "DisplayName": "Acid Slime (M)",
               "Rolls": [],
@@ -66936,14 +66875,7 @@
                   "value": "spike_slime_m.lick"
                 }
               ],
-              "StartingStatuses": [
-                {
-                  "StatusDefinitionId": {
-                    "value": "standard.metallicize"
-                  },
-                  "Stacks": 3
-                }
-              ],
+              "StartingStatuses": [],
               "IntentRules": [],
               "DisplayName": "Spike Slime (M)",
               "Rolls": [],
@@ -67119,6 +67051,12 @@
                 "value": "standard.metallicize"
               },
               "Stacks": 8
+            },
+            {
+              "StatusDefinitionId": {
+                "value": "standard.lagavulin_asleep"
+              },
+              "Stacks": 1
             }
           ],
           "Position": 0,
@@ -67802,8 +67740,7 @@
           "DisplayName": "Spheric Guardian",
           "Rolls": [],
           "Counters": [],
-          "Spawn": true,
-          "StartingBlock": 40
+          "Spawn": true
         }
       ],
       "HeroResources": [
@@ -68542,7 +68479,14 @@
               "value": "shelled_parasite.double_strike"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.plated_armor"
+              },
+              "Stacks": 14
+            }
+          ],
           "IntentRules": [],
           "DisplayName": "Shelled Parasite",
           "Rolls": [],
@@ -68567,7 +68511,14 @@
               "value": "fungi_beast.grow"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.spore_cloud"
+              },
+              "Stacks": 2
+            }
+          ],
           "IntentRules": [],
           "DisplayName": "Fungi Beast",
           "Rolls": [],
@@ -69764,8 +69715,7 @@
           "DisplayName": "Spheric Guardian",
           "Rolls": [],
           "Counters": [],
-          "Spawn": true,
-          "StartingBlock": 40
+          "Spawn": true
         }
       ],
       "HeroResources": [
@@ -69966,7 +69916,6 @@
               "MaxHealth": 42
             }
           ],
-          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -70001,7 +69950,6 @@
               "MaxHealth": 42
             }
           ],
-          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -70036,7 +69984,6 @@
               "MaxHealth": 42
             }
           ],
-          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -71926,8 +71873,7 @@
           "DisplayName": "Spheric Guardian",
           "Rolls": [],
           "Counters": [],
-          "Spawn": true,
-          "StartingBlock": 40
+          "Spawn": true
         },
         {
           "Position": 1,
@@ -72494,7 +72440,7 @@
           "StartingStatuses": [
             {
               "StatusDefinitionId": {
-                "value": "standard.strength"
+                "value": "ritual"
               },
               "Stacks": 3,
               "Asc": [
@@ -72532,7 +72478,7 @@
           "StartingStatuses": [
             {
               "StatusDefinitionId": {
-                "value": "standard.strength"
+                "value": "ritual"
               },
               "Stacks": 3,
               "Asc": [
@@ -72809,7 +72755,14 @@
               "value": "fungi_beast.grow"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.spore_cloud"
+              },
+              "Stacks": 2
+            }
+          ],
           "Position": null,
           "IntentRules": [],
           "DisplayName": "Fungi Beast",
@@ -72834,7 +72787,14 @@
               "value": "fungi_beast.grow"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.spore_cloud"
+              },
+              "Stacks": 2
+            }
+          ],
           "Position": null,
           "IntentRules": [],
           "DisplayName": "Fungi Beast",
@@ -72859,7 +72819,14 @@
               "value": "fungi_beast.grow"
             }
           ],
-          "StartingStatuses": [],
+          "StartingStatuses": [
+            {
+              "StatusDefinitionId": {
+                "value": "standard.spore_cloud"
+              },
+              "Stacks": 2
+            }
+          ],
           "Position": null,
           "IntentRules": [],
           "DisplayName": "Fungi Beast",
@@ -72901,18 +72868,11 @@
           "value": "spike_slime_s.tackle"
         }
       ],
-      "StartingStatuses": [
-        {
-          "StatusDefinitionId": {
-            "value": "standard.thorns"
-          },
-          "Stacks": 3
-        }
-      ],
+      "StartingStatuses": [],
       "IntentRules": [],
       "Tier": "A",
       "InvRef": "inv:§4.1",
-      "AiNote": " ⚠️ 降级写明：wiki 的 Thorns 属于第二幕的 Spiker；本内容没有它，为让机制在真实战斗里被用到，挂在这里（3 层）。port-plan.md §116。",
+      "AiNote": "Wiki 对齐：尖刺史莱姆（小）无起始状态（移除历史占位的 Thorns，已由 Spiker 承载）。",
       "Counters": [],
       "Spawn": true
     },
@@ -72927,18 +72887,11 @@
           "value": "fat_gremlin.smash"
         }
       ],
-      "StartingStatuses": [
-        {
-          "StatusDefinitionId": {
-            "value": "standard.enrage"
-          },
-          "Stacks": 1
-        }
-      ],
+      "StartingStatuses": [],
       "IntentRules": [],
       "Tier": "A",
       "InvRef": "inv:§4.1",
-      "AiNote": " ⚠️ 降级写明：wiki 的 Enrage 属于 Gremlin Nob；本内容没有它，为让机制被用到，挂在这里。另外卡片 tag 还没建模，所以触发条件是「出牌就 +2 力量」，不是「技能牌」。 port-plan.md §117。",
+      "AiNote": "Wiki 对齐：胖地精无起始状态（移除历史占位的 Enrage，已迁回 Gremlin Nob 的 Bellow）。",
       "Counters": [],
       "Spawn": true
     },
@@ -73141,18 +73094,11 @@
           "value": "acid_slime_m.lick"
         }
       ],
-      "StartingStatuses": [
-        {
-          "StatusDefinitionId": {
-            "value": "standard.spore_cloud"
-          },
-          "Stacks": 1
-        }
-      ],
+      "StartingStatuses": [],
       "IntentRules": [],
       "Tier": "A",
       "InvRef": "inv:§4.1",
-      "AiNote": " ⚠️ 降级写明：wiki 的 Spore Cloud 属于 Fungi Beast；本内容没有它，为让机制被用到，挂在这里。 port-plan.md §119。",
+      "AiNote": "Wiki 对齐：酸液史莱姆（中）无起始状态（移除历史占位的 Spore Cloud，已迁回 Fungi Beast）。",
       "Counters": [],
       "Spawn": true
     },
@@ -73170,18 +73116,11 @@
           "value": "spike_slime_m.lick"
         }
       ],
-      "StartingStatuses": [
-        {
-          "StatusDefinitionId": {
-            "value": "standard.metallicize"
-          },
-          "Stacks": 3
-        }
-      ],
+      "StartingStatuses": [],
       "IntentRules": [],
       "Tier": "A",
       "InvRef": "inv:§4.1",
-      "AiNote": " ⚠️ 降级写明：wiki 的 Metallicize 8 属于 Lagavulin（第一幕精英），本内容没有它；为了让这条机制在真实战斗里被用到，挂在这里（3 层）。port-plan.md §114。",
+      "AiNote": "Wiki 对齐：尖刺史莱姆（中）无起始状态（移除历史占位的 Metallicize，已由 Lagavulin 承载）。",
       "Counters": [],
       "Spawn": true
     },
@@ -73206,11 +73145,10 @@
       "IntentRules": [],
       "Tier": "A",
       "InvRef": "inv:§4.1",
-      "AiNote": "首回合必定 Chomp；三步循环满足三条『不能连用』约束（inv:§4.1、plan §3.2#8）",
+      "AiNote": "Wiki 对齐：大颚虫开局无初始格挡；首回合必定 Chomp，三招满足不能连用约束。",
       "TriggeredEffects": [],
       "Counters": [],
       "Spawn": true,
-      "StartingBlock": 6,
       "StartingBlockAsc": [
         {
           "AscensionMin": 17,
@@ -73630,11 +73568,18 @@
           "value": "shelled_parasite.double_strike"
         }
       ],
-      "StartingStatuses": [],
+      "StartingStatuses": [
+        {
+          "StatusDefinitionId": {
+            "value": "standard.plated_armor"
+          },
+          "Stacks": 14
+        }
+      ],
       "IntentRules": [],
       "Tier": "Normal",
       "InvRef": "inv:§5.2",
-      "AiNote": "⚠️ 第二/三幕内容：不是 wiki 的数值照搬，而是**机制上真的不同**（port-plan.md §130）。",
+      "AiNote": "Wiki 对齐：带壳寄生虫起始自带 14 层多层护甲（Plated Armor）。",
       "Counters": [],
       "Spawn": true
     },
@@ -74026,7 +73971,7 @@
       "StartingStatuses": [
         {
           "StatusDefinitionId": {
-            "value": "standard.strength"
+            "value": "ritual"
           },
           "Stacks": 3,
           "Asc": [
@@ -74040,7 +73985,7 @@
       "IntentRules": [],
       "Tier": "Normal",
       "InvRef": "inv:§5.2",
-      "AiNote": "⚠️ 第二/三幕内容：不是 wiki 的数值照搬，而是**机制上真的不同**（port-plan.md §130）。",
+      "AiNote": "Wiki 对齐：球体行者自带 Strength Up（回合末 +3 力量，A17 起 +5，由 ritual 表达）。",
       "Counters": [],
       "Spawn": true
     },
@@ -74588,18 +74533,11 @@
           "value": "gremlin_leader.summon"
         }
       ],
-      "StartingStatuses": [
-        {
-          "StatusDefinitionId": {
-            "value": "standard.enrage"
-          },
-          "Stacks": 1
-        }
-      ],
+      "StartingStatuses": [],
       "IntentRules": [],
       "Tier": "Elite",
       "InvRef": "inv:§5.3",
-      "AiNote": "⚠️ 第 2/3 幕的精英（port-plan.md §134）；机制用的是已有的 Enrage 与 Metallicize。",
+      "AiNote": "Wiki 对齐：地精首领无初始 Enrage 状态。",
       "Counters": [],
       "Spawn": true
     },
@@ -75539,11 +75477,18 @@
           "value": "fungi_beast.grow"
         }
       ],
-      "StartingStatuses": [],
+      "StartingStatuses": [
+        {
+          "StatusDefinitionId": {
+            "value": "standard.spore_cloud"
+          },
+          "Stacks": 2
+        }
+      ],
       "IntentRules": [],
       "Tier": "Normal",
       "InvRef": "https://slaythespire.wiki.gg/wiki/Fungi_Beast",
-      "AiNote": "§152：wiki 的 1 幕怪；数值见 patch_152_enemies.py 的表格。",
+      "AiNote": "Wiki 对齐：真菌兽自带 2 层 Spore Cloud（死亡时给予玩家 2 层易伤）。",
       "Counters": [],
       "Spawn": true
     },

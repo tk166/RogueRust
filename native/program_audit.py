@@ -26,7 +26,7 @@ import os
 import re
 import sys
 
-ROOT = 'D:/Vibe/sts-tui/'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 EXPR = ROOT + 'kernel/rd-core/src/expr.rs'
 CONTENT = ROOT + 'tools/contentc/packages/sts/sts.roguedeck.json'
 

@@ -106,8 +106,18 @@ check(
   })()`);
   check(leaked.length === 0, "遗物载体状态没有出现在状态栏里", leaked.slice(0, 4).join(", ") || "一个都没有");
 
-  // 负控：这场战斗里敌人身上的普通状态（尖刺 / 金属化）必须还在。
-  const chips = await ev(`Array.from(document.querySelectorAll("[data-status-id]")).map((n) => n.dataset.statusId)`);
+  // 负控：打出真实会施加状态的牌（如痛击施加易伤）后，普通状态必须还在（不是把状态栏整个滤空）。
+  let chips = [];
+  for (let step = 0; step < 24; step += 1) {
+    chips = await ev(`Array.from(document.querySelectorAll("[data-status-id]")).map((n) => n.dataset.statusId)`);
+    if (chips.length > 0) break;
+    const hand = await ev("window.__run.hand()");
+    if (!hand || hand.result !== "ongoing") break;
+    const play = hand.actions.find((a) => a.kind === "play");
+    if (play) await ev(`window.__run.play(${play.handSlot}, ${play.targetSlot})`);
+    else await ev("window.__run.endTurn()");
+    await sleep(80);
+  }
   check(
     chips.length > 0,
     "负控：普通状态仍然会画（不是把状态栏整个滤空）",

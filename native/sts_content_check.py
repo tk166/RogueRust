@@ -1187,7 +1187,7 @@ INV_ACTIONS = {
     # 所以 20 道闸门全绿 —— 与 §186 的 `blind` 是同一个形状。
     "slaver_red.scrape": ("Attack", [("damage", 8, "event"),
                                      ("status", "standard.vulnerable", 1, "event")]),
-    "gremlin_nob.bellow": ("Buff", [("status", "standard.strength", 2, "source")]),
+    "gremlin_nob.bellow": ("Buff", [("status", "standard.enrage", 2, "source")]),
     "gremlin_nob.rush": ("Attack", [("damage", 14, "event")]),
     "gremlin_nob.skull_bash": ("Attack", [("damage", 6, "event"),
                                           ("status", "standard.vulnerable", 2, "event")]),
@@ -2787,7 +2787,7 @@ INV_ASC_VARIANTS = {
     # §328：wiki `Fungi Beast` —— "Gains (3; A2 4; A17 5) Strength."
     'fungi_beast.grow': [(2, [('status', 'standard.strength', 4, 'source')]),
                          (17, [('status', 'standard.strength', 5, 'source')])],
-    'gremlin_nob.bellow': [(18, [('status', 'standard.strength', 3, 'source')])],
+    'gremlin_nob.bellow': [(18, [('status', 'standard.enrage', 3, 'source')])],
     'gremlin_nob.rush': [(3, [('damage', 16, 'event')])],
     'gremlin_nob.skull_bash': [(3, [('damage', 8, 'event'), ('status', 'standard.vulnerable', 2, 'event')])],
     'gremlin_wizard.ultimate_blast': [(2, [('damage', 30, 'event'), ('counter', 'gremlin_wizard_charges', 0, False, 'source')])],
@@ -3273,7 +3273,7 @@ INV_STATUS_ASC = {
     # §208 gave the enemy record `StartingBlock` / `StartingBlockAsc` for exactly that case.
     'byrd': {'standard.flying': [(17, 4)]},
     # `Orb Walker`: Strength Up 3 (A17: 5).
-    'orb_walker': {'standard.strength': [(17, 5)]},
+    'orb_walker': {'ritual': [(17, 5)]},
     # `Awakened One`: Regenerate 10 (A19: 15), Curiosity 1 (A19: 2).
     'awakened_one': {'standard.regen': [(19, 15)], 'standard.curiosity': [(19, 2)]},
     # `Donu and Deca`: Artifact 2 (A19: 3).

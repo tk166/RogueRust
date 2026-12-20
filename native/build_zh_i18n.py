@@ -104,7 +104,7 @@ STATUS_ZH = {
     'wing_boots': ('飞翼靴', '可以无视路径限制移动，最多 3 次。'),
     'standard.split_acid_l': ('分裂：大型酸液', '生命降到一半或以下时，分裂成两只中型酸液史莱姆（各带当前生命）。'),
     'standard.split_spike_l': ('分裂：大型尖刺', '生命降到一半或以下时，分裂成两只中型尖刺史莱姆（各带当前生命）。'),
-    'standard.spore_cloud': ('孢子云', '死亡时给凶手 2 层虚弱。'),
+    'standard.spore_cloud': ('孢子云', '死亡时给凶手等同层数的易伤。'),
     'standard.stasis': ('停滞', '把你的 1 张牌扣住，之后归还。'),
     'standard.stasis_ready': ('停滞就绪', '下一次停滞会扣住你的牌。'),
     'standard.the_bomb_damage': ('炸弹伤害', 'N 回合后爆炸，造成 40 点伤害。'),

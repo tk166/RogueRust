@@ -1206,13 +1206,20 @@ button.primary:disabled {
 }
 
 .deck-select-row__art {
+  position: relative;
+  flex: 0 0 auto;
   width: 100%;
   aspect-ratio: 4 / 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
+  padding: 0;
+  overflow: hidden;
   background: transparent;
+}
+
+.deck-select-row__art > * {
+  position: absolute;
+  inset: 2px;
+  width: auto !important;
+  height: auto !important;
 }
 
 .deck-select-index {
@@ -1343,13 +1350,20 @@ button.primary:disabled {
 }
 
 .card-picker-tile__art {
+  position: relative;
+  flex: 0 0 auto;
   width: 100%;
   aspect-ratio: 4 / 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
+  padding: 0;
+  overflow: hidden;
   background: transparent;
+}
+
+.card-picker-tile__art > * {
+  position: absolute;
+  inset: 2px;
+  width: auto !important;
+  height: auto !important;
 }
 
 .pile-tabs {

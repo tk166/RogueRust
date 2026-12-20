@@ -5598,10 +5598,8 @@ mod tests {
     /// 写在这里是为了让"链在哪一级断"这件事在测试里是**具体**的。
     fn expected_spawn_statuses(form: &str) -> Vec<&'static str> {
         match form {
-            // §421：(M) 只带它自己的降级 power，**没有** split。
-            "spike_slime_m" => vec!["standard.metallicize"],
-            "acid_slime_m" => vec!["standard.spore_cloud"],
-            // 小史莱姆是链的末端：它不带任何状态（再分裂就没有下一级了）。
+            // Wiki 对齐：酸液/尖刺史莱姆（中）均无起始状态（移除历史占位）。
+            "spike_slime_m" | "acid_slime_m" => Vec::new(),
             _ => Vec::new(),
         }
     }
@@ -7343,7 +7341,7 @@ mod tests {
 
         // Build a run with one card of each kind in hand, then fire `CardPlayed` for each.
         let mut state = arena();
-        give(&mut state, "enemy_a", status("st_enr", "standard.enrage", 1));
+        give(&mut state, "enemy_a", status("st_enr", "standard.enrage", 2));
         let skill = card_in_hand(&mut state, &content, "hero", "defend");
         let attack = card_in_hand(&mut state, &content, "hero", "strike");
 
@@ -7412,7 +7410,7 @@ mod tests {
 
     #[test]
     fn spore_cloud_weakens_the_killer_on_death() {
-        // Wiki (Fungi Beast): "Spore Cloud -- on death, apply 2 Weak". Content-side, on the
+        // Wiki (Fungi Beast): "Spore Cloud 2 -- on death, apply 2 Vulnerable". Content-side, on the
         // **Downed** trigger; the killer is `sel.eventTarget` (`port-plan.md` §117).
         let blob = std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -7422,7 +7420,7 @@ mod tests {
         let content = parse(&blob);
         let mut host = Host::new(&content);
         let mut state = arena();
-        give(&mut state, "enemy_b", status("st_sc", "standard.spore_cloud", 1));
+        give(&mut state, "enemy_b", status("st_sc", "standard.spore_cloud", 2));
         // `enemy_b` is on 10 HP: one hit of 12 kills it.
         {
             let mut ctx = crate::exec::ExecContext::new(&mut state, Some(cid("hero")), None, None, 64)
@@ -7432,9 +7430,9 @@ mod tests {
         host.try_resolve_pending_queues(&mut state).expect("triggers");
 
         assert_eq!(
-            stacks_of(&state, "hero", "standard.weak"),
+            stacks_of(&state, "hero", "standard.vulnerable"),
             2,
-            "the killer must be left with 2 Weak"
+            "the killer must be left with 2 Vulnerable"
         );
     }
 
