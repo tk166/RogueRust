@@ -58129,6 +58129,7 @@
               "MaxHealth": 42
             }
           ],
+          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -67051,12 +67052,6 @@
                 "value": "standard.metallicize"
               },
               "Stacks": 8
-            },
-            {
-              "StatusDefinitionId": {
-                "value": "standard.lagavulin_asleep"
-              },
-              "Stacks": 1
             }
           ],
           "Position": 0,
@@ -67740,7 +67735,8 @@
           "DisplayName": "Spheric Guardian",
           "Rolls": [],
           "Counters": [],
-          "Spawn": true
+          "Spawn": true,
+          "StartingBlock": 40
         }
       ],
       "HeroResources": [
@@ -69715,7 +69711,8 @@
           "DisplayName": "Spheric Guardian",
           "Rolls": [],
           "Counters": [],
-          "Spawn": true
+          "Spawn": true,
+          "StartingBlock": 40
         }
       ],
       "HeroResources": [
@@ -69916,6 +69913,7 @@
               "MaxHealth": 42
             }
           ],
+          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -69950,6 +69948,7 @@
               "MaxHealth": 42
             }
           ],
+          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -69984,6 +69983,7 @@
               "MaxHealth": 42
             }
           ],
+          "StartingBlock": 6,
           "StartingBlockAsc": [
             {
               "AscensionMin": 17,
@@ -71873,7 +71873,8 @@
           "DisplayName": "Spheric Guardian",
           "Rolls": [],
           "Counters": [],
-          "Spawn": true
+          "Spawn": true,
+          "StartingBlock": 40
         },
         {
           "Position": 1,
@@ -73154,7 +73155,8 @@
           "AscensionMin": 17,
           "Amount": 9
         }
-      ]
+      ],
+      "StartingBlock": 6
     },
     {
       "Id": "cultist",

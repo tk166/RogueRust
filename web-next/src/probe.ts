@@ -96,7 +96,7 @@ export interface Probe {
   view: () => {
     mode: string;
     hero: { hp: number; hpMax: number; block: number; energy: number; maxEnergy: number };
-    hand: { id: string; name: string; cost: number | "X"; targeted: boolean; playable: boolean; rules: string }[];
+    hand: { id: string; name: string; cost: number | "X" | "-"; targeted: boolean; playable: boolean; rules: string }[];
     enemies: { slot: number; name: string; hp: number; hpMax: number; alive: boolean; intent: string }[];
     turn: number;
     round: number;

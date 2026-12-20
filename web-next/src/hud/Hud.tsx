@@ -29,9 +29,13 @@ export function Hud({
   onEndTurn,
   onOpenModal,
 }: HudProps) {
+  const energyRatio = maxEnergy > 0 ? Math.max(0, Math.min(1, energy / maxEnergy)) : 0;
+  const energyFillPct = `${Math.round(energyRatio * 100)}%` as `${number}%`;
+  const energyFillColor = energy > maxEnergy ? "#4f7a24" : "#9c6717";
+
   return (
     <Fullscreen flexDirection="column" justifyContent="space-between" padding={12}>
-      {/* 顶栏：HP / 格挡 / 能量 / 回合（全部禁止换行，BLK 加宽保证多位数单行显示） */}
+      {/* 顶栏：HP / 格挡 / 能量（带进度条背景）/ 回合 */}
       <Container flexDirection="row" gap={10} alignItems="center" flexWrap="wrap">
         <Container
           backgroundColor="#101820"
@@ -60,15 +64,36 @@ export function Hud({
           </Text>
         </Container>
         <Container
-          backgroundColor="#101820"
+          positionType="relative"
+          overflow="hidden"
+          backgroundColor="#1b1812"
           borderRadius={8}
-          paddingX={14}
+          borderWidth={1.5}
+          borderColor={energy > 0 ? "#e6b450" : "#444e5c"}
+          paddingX={16}
           paddingY={8}
-          minWidth={98}
+          minWidth={118}
           flexShrink={0}
           justifyContent="center"
+          alignItems="center"
         >
-          <Text fontSize={18} color="#ffd166" fontWeight="bold" whiteSpace="pre">
+          {energyRatio > 0 && (
+            <Container
+              positionType="absolute"
+              positionLeft={0}
+              positionTop={0}
+              positionBottom={0}
+              width={energyFillPct}
+              backgroundColor={energyFillColor}
+            />
+          )}
+          <Text
+            fontSize={18}
+            color={energy > 0 ? "#fff3cc" : "#8b96a6"}
+            fontWeight="bold"
+            whiteSpace="pre"
+            zIndexOffset={1}
+          >
             {`EN ${energy}/${maxEnergy}`}
           </Text>
         </Container>

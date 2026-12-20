@@ -161,8 +161,11 @@ export function TextOverlay({
             data-card={index}
             data-kind={card.kind}
           >
-            <div className="card-text__cost" style={{ fontSize: `${selected ? 13 : 11}px` }}>
-              {card.cost}
+            <div
+              className={`card-text__cost${card.costState && card.costState !== "normal" ? ` is-${card.costState}` : ""}`}
+              style={{ fontSize: `${selected ? 13 : 11}px` }}
+            >
+              {card.cost === "-" ? "—" : card.cost}
             </div>
             {/* 直接渲染 2D 矢量卡面插画（不再画旧版字母缩略方块） */}
             <div className="card-text__art" data-card-art>
@@ -247,7 +250,9 @@ function DetailCard({ card, onClose }: { card: ViewCard; onClose: () => void }) 
       <div className="detail-card__title" style={{ fontSize: `${TYPE_SCALE.detail.title}px` }} data-detail-title>
         {card.name}
       </div>
-      <div className="detail-card__cost">费用 {card.cost}</div>
+      <div className="detail-card__cost">
+        {card.cost === "-" ? "不可打出" : `费用 ${card.cost}`}
+      </div>
       <div className="detail-card__rules" style={{ fontSize: `${TYPE_SCALE.detail.rules}px` }} data-detail-rules>
         {card.rules}
       </div>

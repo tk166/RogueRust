@@ -77,6 +77,24 @@ body,
   z-index: 2;
 }
 
+.card-text__cost.is-discounted {
+  background: radial-gradient(circle at 35% 30%, #b8ffd2 0%, #3ac471 66%, #186b38 100%);
+  border-color: #dcffe8;
+  color: #092613;
+}
+
+.card-text__cost.is-inflated {
+  background: radial-gradient(circle at 35% 30%, #ffc4be 0%, #e05348 66%, #8c2019 100%);
+  border-color: #ffe2df;
+  color: #2b0705;
+}
+
+.card-text__cost.is-unplayable {
+  background: radial-gradient(circle at 35% 30%, #7d8696 0%, #4d5563 72%, #2c313b 100%);
+  border-color: #aeb6c4;
+  color: #e4eaf4;
+}
+
 .card-text.is-selected .card-text__cost {
   width: 24px;
   height: 24px;

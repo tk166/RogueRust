@@ -12620,6 +12620,66 @@ mod tests {
         assert_eq!(cost_after(9), 0, "more losses than the printed cost ⇒ 0, never negative");
     }
 
+    #[test]
+    fn effective_energy_cost_matches_live_modifiers() {
+        let blob = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tools/contentc/packages/sts/out/content.sts.rdcf"
+        ))
+        .expect("the sts image");
+        let content = parse(&blob);
+        let mut host = Host::new(&content);
+        let mut state = arena();
+
+        // 1. 以血还血（Blood for Blood）：掉血前 4，掉血两次后 2，掉血五次后 0。
+        let bfb = card_in_hand(&mut state, &content, "hero", "blood_for_blood");
+        assert_eq!(
+            crate::play::effective_energy_cost(&state, &content, &cid("hero"), &bfb),
+            Ok(Some(4))
+        );
+        for _ in 0..2 {
+            let bl = card_in_hand(&mut state, &content, "hero", "bloodletting");
+            crate::play::play_card(
+                &mut state,
+                Some(&content),
+                &crate::play::PlayRequest::new(cid("hero"), bl, Some(cid("enemy_a"))),
+            )
+            .expect("bloodletting");
+            host.try_resolve_pending_queues(&mut state).expect("drain");
+        }
+        assert_eq!(
+            crate::play::effective_energy_cost(&state, &content, &cid("hero"), &bfb),
+            Ok(Some(2))
+        );
+
+        // 2. 腐化（Corruption）：技能 0 费，攻击牌不变。
+        let def = card_in_hand(&mut state, &content, "hero", "defend");
+        let bash = card_in_hand(&mut state, &content, "hero", "bash");
+        give(&mut state, "hero", status("st_corp", "standard.corruption", 1));
+        assert_eq!(
+            crate::play::effective_energy_cost(&state, &content, &cid("hero"), &def),
+            Ok(Some(0))
+        );
+        assert_eq!(
+            crate::play::effective_energy_cost(&state, &content, &cid("hero"), &bash),
+            Ok(Some(2))
+        );
+
+        // 3. 启迪（CapCostAt = 1）：2 费痛击封顶 1 费。
+        give(&mut state, "hero", status("st_cap", "standard.cap_cost_at", 1));
+        assert_eq!(
+            crate::play::effective_energy_cost(&state, &content, &cid("hero"), &bash),
+            Ok(Some(1))
+        );
+
+        // 4. X 费牌（旋风斩）：永远返回 None（由显示层映射为 X）。
+        let ww = card_in_hand(&mut state, &content, "hero", "whirlwind");
+        assert_eq!(
+            crate::play::effective_energy_cost(&state, &content, &cid("hero"), &ww),
+            Ok(None)
+        );
+    }
+
     /// §242：`Corruption` —— 技能**0 费**且打完**进消耗堆**；攻击牌两件事都不吃。
     ///
     /// 这条判据的重点是"只认技能"：`corruption` 的两条规则都按 `is_skill` 分流，写错一处就会

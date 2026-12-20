@@ -730,6 +730,58 @@ pub fn can_play_card(
     plan_play(state, content, req).map(|_| ())
 }
 
+/// 纯读查询：返回一张牌此刻**实际要付的能量费用**（与 [`play_card`] 共用同一套 9 阶段费用管线）。
+///
+/// * X 费牌返回 `Ok(None)`（界面展示 `X` / `X_COST_DISPLAY = -2`）；
+/// * 其余返回 `Ok(Some(amount))`，包含 `HpLossCount`（以血还血）、`Corruption`（腐化）、
+///   `CapCostAt`（启迪）、`FreeNextCard` / `FirstAttackEachTurnFree` / `SkillCostReduction`、
+///   以及每副本 `card_cost_override` / `card_cost_delta` 等全部动态费用修饰器。
+pub fn effective_energy_cost(
+    state: &CombatState,
+    content: &Content<'_>,
+    source: &CombatantId,
+    instance: &CardInstanceId,
+) -> Result<Option<i32>, PlayError> {
+    let (_, slot) = find_card_slot(state, source, instance).ok_or(PlayError::CardNotInHand)?;
+    let definition = state
+        .card(slot)
+        .map(|card| card.definition_id)
+        .ok_or(PlayError::CardNotInHand)?;
+    let entry = content
+        .lookup_in(definition.as_str(), EK_CARD)
+        .ok_or(PlayError::UnknownCard)?;
+    let row = content
+        .card(u32::from(entry.index))
+        .ok_or(PlayError::UnknownCard)?;
+
+    let card = CardOnTable {
+        content,
+        row,
+        source: *source,
+        instance: *instance,
+        target: None,
+        is_action: row.is_action() == BOOL_TRUE,
+        is_attack: card_has_tag(content, row, ATTACK_TAG)?,
+        is_skill: card_has_tag(content, row, SKILL_TAG)?,
+        is_x_cost: card_has_tag(content, row, X_COST_TAG)?,
+        ignore_unplayable: false,
+    };
+
+    if card.is_x_cost {
+        return Ok(None);
+    }
+    let paid = calculate_costs(state, &card)?;
+    let mut energy = 0i32;
+    for index in 0..paid.len() {
+        if let Some(item) = paid.get(index) {
+            if item.resource.as_str() == X_COST_RESOURCE_DEFAULT {
+                energy = energy.saturating_add(item.amount);
+            }
+        }
+    }
+    Ok(Some(energy))
+}
+
 /// "这张牌现在不能打"这一类**正常拒绝**（请求面把它们折成 no-op）。
 ///
 /// 逐个对应参考请求面的早退分支：

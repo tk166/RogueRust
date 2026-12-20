@@ -25,6 +25,8 @@ import cardMeta from "./cardMeta.js";
 /** 与 `cardMeta.ts` 的 `CardMeta["kind"]` 一致（内容包 `Tags` 的五种）。 */
 export type CardKind = "attack" | "skill" | "power" | "status" | "curse";
 
+export type CardCostState = "normal" | "discounted" | "inflated" | "unplayable";
+
 export interface ViewCard {
   /**
    * **合成 id**（`hand-<slot>-<defSlot>`）：只用来当 React key / 命中标识。
@@ -35,7 +37,9 @@ export interface ViewCard {
   /** 内容 id（`strike` / `strike+`）：素材表与 i18n 都按它查。 */
   readonly defId: string;
   readonly name: string;
-  readonly cost: number | "X";
+  readonly cost: number | "X" | "-";
+  /** 费用相对印刷价的状态（减费绿 / 涨费红 / 不可打出灰 / 默认金）。 */
+  readonly costState?: CardCostState;
   readonly kind: CardKind;
   readonly targeted: boolean;
   readonly rules: string;
@@ -122,7 +126,7 @@ function intentText(kind: number, damage: number): string {
  * 内核**故意**为"每张可出的牌 × 每个活敌人"各发一条动作，`targetSlot` 是**枚举策略**，
  * 不是卡牌的目标声明。于是"防御"被当成定向牌，拖到空白处会被回弹（实测：能量/格挡/手牌都不变）。
  */
-function metaOf(cardId: string): { kind: CardKind; targeting: "none" | "singleEnemy" } {
+function metaOf(cardId: string): { kind: CardKind; targeting: "none" | "singleEnemy"; cost?: number | "X" | "-" } {
   const found = cardMeta[cardId];
   if (found) return found;
   // `strike+` 之类：剥掉 `+` 查基础条目（与 i18n 表同样的剥壳规则）。
@@ -206,16 +210,27 @@ export function viewFromWasm(snapshot: CombatSnapshot, names: WasmNames, epoch =
       (action) => action.kind === "play" && action.handSlot === card.slot
     );
     const meta = metaOf(cardId);
+    const playable = actions.length > 0;
+    const isUnplayable = meta.cost === "-" && !playable;
+    const displayCost: number | "X" | "-" = isUnplayable ? "-" : card.cost;
+    let costState: CardCostState = "normal";
+    if (isUnplayable) {
+      costState = "unplayable";
+    } else if (typeof displayCost === "number" && typeof meta.cost === "number") {
+      if (displayCost < meta.cost) costState = "discounted";
+      else if (displayCost > meta.cost) costState = "inflated";
+    }
     return {
       id: `hand-${card.slot}-${card.defSlot}`,
       defId: cardId,
       name: displayName("cards", cardId),
-      cost: card.cost,
+      cost: displayCost,
+      costState,
       kind: meta.kind,
       // ⚠️ "要不要目标"来自**内容元数据**，不是动作表的 `targetSlot`（见 `metaOf`）。
       targeted: meta.targeting === "singleEnemy",
       rules,
-      playable: actions.length > 0,
+      playable,
     };
   });
 

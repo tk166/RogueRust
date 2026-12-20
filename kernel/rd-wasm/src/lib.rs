@@ -1473,11 +1473,12 @@ impl Session {
         self.intents = intents;
     }
 
-    /// Walk the hero's hand and remember each slot's definition id and printed cost.
+    /// Walk the hero's hand and remember each slot's definition id and live effective energy cost.
     fn refresh_hand(&mut self) {
         self.hand_defs.clear();
         self.hand_costs.clear();
         let hand_count = self.hand_len();
+        let hero = self.hero_id();
         for hand_index in 0..hand_count {
             let Some(instance) = self
                 .hand_zone()
@@ -1487,47 +1488,23 @@ impl Session {
                 continue;
             };
             let def_id = instance.definition_id.as_str().to_string();
-            let mut cost = self.printed_energy_cost(&def_id);
-            // §161.4: 一张带**每副本价格**的牌，屏幕上必须显示它真的要付的数字，否则玩家看到 2 而
-            // 内核收 0 —— 那正是"视图不是状态的投影"那一类谎。钳到 0 与 `play.rs` 的每阶段钳位一致。
-            //
-            // ⚠️ 这是**显示侧**的第二份定价：`hand_costs` 本来就是"印刷价"的显示副本
-            // （`printed_energy_cost` 也自己读了一遍 `Costs`）。它**不**覆盖别的费用修饰器（"下一张
-            // 免费"之类），`the_discount_follows_the_copy...` 那条测试把这个差距钉在**可观察**的
-            // 层面：显示 0 与真的收 0 必须同时成立。
-            // §281：★ **绝对覆盖优先**（Snecko Oil 把每张牌的价格掷成 0..=3）。顺序必须与
-            // `play.rs` 的那条费用修饰器逐字一致 —— 它是先看 `CARD_COST_OVERRIDE_COUNTER`
-            // （"这一份副本就值 N"），再看 delta。第一版这里只读 delta，于是
-            // "显示 = 印刷价、内核收 = 掷出来的数"，而两条**都**在 0..=3 里时看不出来
-            // （`strike` 的印刷价是 1）—— 于是 §179 的判据一直是空的，直到 §281 把
-            // "同一组价格"也钉进去才红。
-            let override_cost = rd_core::state::CounterId::new(
-                rd_core::state::CARD_COST_OVERRIDE_COUNTER,
-            )
-            .ok()
-            .and_then(|key| {
-                instance
-                    .mark_counters()
-                    .iter()
-                    .find(|counter| counter.key == key)
-                    .map(|counter| counter.value)
-            });
-            if let Some(absolute) = override_cost {
-                cost = absolute.max(0);
-            } else if cost > 0 {
-                if let Ok(key) = rd_core::state::CounterId::new(
-                    rd_core::state::CARD_COST_DELTA_COUNTER,
-                ) {
-                    let delta = instance
-                        .mark_counters()
-                        .iter()
-                        .find(|counter| counter.key == key)
-                        .map_or(0, |counter| counter.value);
-                    if delta != 0 {
-                        cost = (cost + delta).max(0);
-                    }
-                }
-            }
+            let instance_id = instance.id;
+            // 直接走内核唯一真值 `rd_core::play::effective_energy_cost`（与 `play_card` 同 9 阶段管线），
+            // 保证以血还血、腐化、启迪、混乱、木乃伊之手、疯狂等所有动态费用实时与实付金额完全一致。
+            let cost = hero
+                .and_then(|who| {
+                    rd_core::play::effective_energy_cost(
+                        &self.state,
+                        self.content,
+                        &who,
+                        &instance_id,
+                    )
+                    .ok()
+                })
+                .map_or_else(
+                    || self.printed_energy_cost(&def_id),
+                    |maybe| maybe.unwrap_or(X_COST_DISPLAY),
+                );
             self.hand_costs.push(cost);
             self.hand_defs.push(def_id);
         }
