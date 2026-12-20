@@ -2067,25 +2067,22 @@ impl Session {
             return Ok(());
         }
 
-        self.exec(&[Step::EndOneTurn])?;
-        // One hop per **living** combatant, plus the hero's own two; if the seat is still not the
-        // hero after that, the turn order is not making progress and that must be loud rather than
-        // a hang in the browser.
-        //
-        // ⚠️ §418：以前这里是 `plan.enemies.len() + 2` —— 那是**开局静态名单**。Slime Boss 开战
-        // 时名单只有 1 只 ⇒ 上限 3 跳；而 Boss 分裂成 2 只 L、L 再分裂成 2 只 M 之后，一个回合
-        // 需要 4 跳以上，于是“结束回合”被**拒绝**、整场卡死（`every_boss_fight_stays_playable`
-        // 在第 24 轮抓到）。护栏要按**现在活着的**人算，那才是“这个回合最多几跳”。
-        let mut hops = 0usize;
-        let limit = self
+        // 官方《杀戮尖塔》规则：在敌方回合中刚分裂/召唤出来的新怪（史莱姆老大分裂出的两只 L、
+        // 地精首领/收藏家/爬虫法师/青铜机械召唤的随从）本回合绝不立刻出手，只等下一回合展示意图后再行动。
+        // 而在玩家自己回合里已经分裂在场（并亮出意图）的怪本来就在 `already_present` 里，会正常出手。
+        let already_present: Vec<CombatantId> = self
             .state
             .combatants()
             .iter()
             .filter(|unit| {
                 unit.lifecycle_state == rd_core::state::CombatantLifecycleState::Alive
             })
-            .count()
-            + 2;
+            .map(|unit| unit.id)
+            .collect();
+
+        self.exec(&[Step::EndOneTurn])?;
+        let mut hops = 0usize;
+        let limit = rd_core::state::MAX_COMBATANTS + 4;
         while self.state.result == CombatResult::Ongoing {
             let Some(active) = self.state.active_combatant_id else {
                 return Err("回合机没有活跃战斗员".to_string());
@@ -2097,26 +2094,19 @@ impl Session {
             if hops > limit {
                 return Err(format!("结束回合在 {limit} 跳内没有回到英雄身上"));
             }
-            // `active` is a **copy** (`CombatantId` is `Copy`), so borrowing its text here does not
-            // borrow the state that `exec` mutates below.
-            let raw_id: &str = active.as_str();
-            let action = self.action_for(&active)?;
-            // `None` = this enemy has no authored action (`Actions` empty and no rule matched).
-            // The reference has nothing to execute either; the turn still ends — it does not get
-            // to act twice, and skipping the whole turn would be a different rule.
-            if let Some(choice) = action {
-                // §174: a **thrown** enemy action is recorded as `StepThrew` by the driver (it does
-                // not `Err`), so this cannot use `?` -- the loop has to keep going, or the fight is
-                // left with that enemy as the active combatant and nobody able to advance it. That
-                // was a real two-hour deadlock: Lagavulin's Siphon Soul applied *negative stacks*,
-                // the program threw, and the run froze at "round 5 · turn 2" with no button to press.
-                self.exec(&[Step::EnemyActs {
-                    enemy: raw_id,
-                    action: choice,
-                    target: Some(HERO),
-                }])?;
-                if self.state.result != CombatResult::Ongoing {
-                    return Ok(());
+            // 仅本轮敌方阶段开始前已在场的敌人出手；敌方阶段中新分裂/新召唤的敌人跳过本次行动。
+            if already_present.contains(&active) {
+                let raw_id: &str = active.as_str();
+                let action = self.action_for(&active)?;
+                if let Some(choice) = action {
+                    self.exec(&[Step::EnemyActs {
+                        enemy: raw_id,
+                        action: choice,
+                        target: Some(HERO),
+                    }])?;
+                    if self.state.result != CombatResult::Ongoing {
+                        return Ok(());
+                    }
                 }
             }
             // A throw can leave the phase at `WaitingToStartTurn` (the enemy's turn never legally
@@ -5030,8 +5020,23 @@ mod tests {
             "damage alone must not split it (the split is an intent)"
         );
 
-        // ② 结束回合 → 它打出 Split。
+        // ② 结束回合 → 它打出 Split，且分裂出来的两只 L 本回合不立刻出手打英雄。
+        let hero_id = rd_core::state::CombatantId::new("hero").expect("hero");
+        let hero_hp_before = session
+            .state
+            .combatant(&hero_id)
+            .expect("hero")
+            .health_current;
         session.step_end_turn().expect("the enemy turn runs");
+        let hero_hp_after = session
+            .state
+            .combatant(&hero_id)
+            .expect("hero")
+            .health_current;
+        assert_eq!(
+            hero_hp_after, hero_hp_before,
+            "newly split slimes must not attack on the same turn Slime Boss splits"
+        );
         let mut acid = false;
         let mut spike = false;
         for combatant in session.state.combatants() {

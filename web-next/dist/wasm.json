@@ -1,7 +1,7 @@
 {
  "note": "复制自 web/rd_wasm.wasm（唯一构建产物）。装载时比对 sha256；不一致就拒绝启动。",
- "commit": "6e876256a-dirty",
+ "commit": "1fcea57eb-dirty",
  "source": "web/rd_wasm.wasm",
- "bytes": 1385235,
- "sha256": "3652c05585b66d82709bb9e02b06bf5e607edce8dff3cbe048f635642f16b464"
+ "bytes": 1386330,
+ "sha256": "27b3a47dad952f04bc6045e2504c80608cdd8ae51f7e61dde89b9aa042b0fefb"
 }
