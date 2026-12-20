@@ -43,10 +43,32 @@
 // ⚠️ 必须是 `position: fixed`（脱离文档流）：`sticky` 会撑动容器 ⇒ 卡牌重排 ⇒
 // 鼠标下的牌换位置 ⇒ hover 换目标 ⇒ 面板换文字 ⇒ 死循环抖动（§381 实测）。
 
+import { Badge } from "../../assets/Badge.js";
+import { badgeLook, type BadgeKind } from "../../assets/registry.js";
+import cardMeta from "../../view/cardMeta.js";
 import { describeTip, type TipRequest } from "../../view/cardTipText.js";
 import { useTipRequest } from "./tipStore.js";
 
+function tipCardKind(id: string): string {
+  const table = cardMeta as Record<string, { kind?: string }>;
+  const meta = table[id] ?? table[id.replace(/\++$/, "")];
+  return meta?.kind ?? "skill";
+}
+
 export type { TipKind, TipRequest } from "../../view/cardTipText.js";
+
+function tipBadgeKind(kind: TipRequest["kind"]): BadgeKind {
+  switch (kind) {
+    case "card":
+      return "cards";
+    case "relic":
+      return "relics";
+    case "potion":
+      return "potions";
+    default:
+      return "statuses";
+  }
+}
 
 export interface CardTipProps {
   readonly request: TipRequest | null;
@@ -69,6 +91,8 @@ export function CardTipHost() {
 export function CardTip({ request }: CardTipProps) {
   if (!request) return null;
   const described = describeTip(request);
+  const bKind = tipBadgeKind(request.kind);
+  const cardKind = request.kind === "card" ? tipCardKind(request.id) : null;
   return (
     <div
       className="card-tip"
@@ -78,23 +102,39 @@ export function CardTip({ request }: CardTipProps) {
       data-tip-subtitle={described.subtitle}
       role="tooltip"
     >
-      <div className="card-tip__head">
-        <span className="card-tip__title" data-tip-title-text>
-          {described.title}
-        </span>
-        {described.note && (
-          <span className="card-tip__note" data-tip-note>
-            {described.note}
-          </span>
-        )}
-      </div>
-      {described.subtitle && (
-        <div className="card-tip__subtitle" data-tip-subtitle-text>
-          {described.subtitle}
+      <div className="card-tip__row">
+        <div
+          className={`card-tip__art${cardKind ? ` is-card card-surface--${cardKind}` : ""}`}
+          data-kind={cardKind ?? undefined}
+        >
+          <Badge
+            look={badgeLook(bKind, request.id)}
+            variant={request.kind === "card" ? "card-art" : "icon"}
+            size={request.kind === "card" ? "lg" : "md"}
+            upgraded={request.kind === "card" && request.id.endsWith("+")}
+            title={request.id}
+          />
         </div>
-      )}
-      <div className="card-tip__body" data-tip-body>
-        {described.body || "（这一条没有说明文本）"}
+        <div className="card-tip__content">
+          <div className="card-tip__head">
+            <span className="card-tip__title" data-tip-title-text>
+              {described.title}
+            </span>
+            {described.note && (
+              <span className="card-tip__note" data-tip-note>
+                {described.note}
+              </span>
+            )}
+          </div>
+          {described.subtitle && (
+            <div className="card-tip__subtitle" data-tip-subtitle-text>
+              {described.subtitle}
+            </div>
+          )}
+          <div className="card-tip__body" data-tip-body>
+            {described.body || "（这一条没有说明文本）"}
+          </div>
+        </div>
       </div>
     </div>
   );

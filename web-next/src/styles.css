@@ -11,7 +11,7 @@ body,
 #root {
   margin: 0;
   height: 100%;
-  background: #0b0f14;
+  background: linear-gradient(180deg, #1f2e45 0%, #2c415e 60%, #1d2b3e 100%);
   color: #e6eef7;
   font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
   overflow: hidden;
@@ -43,7 +43,7 @@ body,
   z-index: 5;
 }
 
-/* ── 卡面文字 ─────────────────────────────────────────────────────────────── */
+/* ── 卡面文字与 2D 矢量卡面 ─────────────────────────────────────────────── */
 .card-text {
   position: absolute;
   left: 0;
@@ -52,46 +52,76 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 6px 4px 0;
+  padding: 5px 5px 5px;
+  gap: 2px;
   will-change: transform;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
 .card-text__cost {
   position: absolute;
-  top: 2px;
-  left: 4px;
-  color: #ffd166;
-  font-weight: 700;
+  top: -3px;
+  left: -3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ffe99e 0%, #e8a435 68%, #9f5d10 100%);
+  border: 1.5px solid #fff4c9;
+  color: #1f1406;
+  font-weight: 800;
   line-height: 1;
+  text-shadow: none;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+}
+
+.card-text.is-selected .card-text__cost {
+  width: 24px;
+  height: 24px;
 }
 
 .card-text__title {
-  color: #f2f7fc;
+  color: #f6f9ff;
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
   letter-spacing: 0.02em;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .card-text.is-selected .card-text__title {
   color: #ffffff;
 }
 
-/* 卡面素材（`assets/Badge`）：手牌顶上那一小块"立绘"。
-   牌身是 3D 的，这块是 DOM —— 位置跟着 `layout` 走，所以永远贴在牌上。 */
+/* 2D 矢量卡面主画窗：无白底无边框，直接透明贴合在低饱和 3D 卡面上 */
 .card-text__art {
   display: flex;
+  align-items: center;
   justify-content: center;
-  margin-top: 1px;
-  margin-bottom: 1px;
+  width: 96%;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 68%;
+  margin-top: 2px;
+  margin-bottom: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   pointer-events: none;
+  overflow: visible;
 }
 
 .card-text.is-selected .card-text__art {
+  max-height: 46%;
   margin-top: 2px;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 /* 紧凑态：屏幕太窄放不下标题 ⇒ 只留费用数字。
@@ -102,11 +132,19 @@ body,
   display: none;
 }
 
-/* 卡牌详情里的"立绘"位置：56px 的徽章居中，下面才是标题与规则。 */
+/* 卡牌详情里的"立绘"位置：无白底高清大尺寸 2D 矢量卡面直接贴在同色牌面上 */
 .detail-card__art {
   display: flex;
   justify-content: center;
-  margin: 10px 0 6px;
+  align-items: center;
+  width: 210px;
+  height: 156px;
+  margin: 6px auto 10px;
+  padding: 2px;
+  border-radius: 10px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 .card-text.is-compact .card-text__cost {
@@ -116,13 +154,17 @@ body,
 }
 
 .card-text__rules {
-  margin-top: 6px;
-  color: #c8d8e8;
-  line-height: 1.35;
+  margin-top: 2px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: rgba(12, 18, 30, 0.52);
+  color: #e4eef9;
+  line-height: 1.28;
   text-align: center;
   /* 选中态宽度有限：允许换行，但**不裁切**（闸门断言 scrollHeight <= clientHeight） */
   white-space: normal;
   word-break: break-word;
+  width: 100%;
 }
 
 .card-text[data-kind="attack"] .card-text__title {
@@ -177,26 +219,74 @@ body,
   color: #9fb3c6;
 }
 
-/* ── 状态（§378）─────────────────────────────────────────────────────────── */
+/* ── 状态（§378）：无底色大图标 + 右下角圆圈层数角标，省去文字避免后期状态过多溢出 ── */
 
-/*
- * 一个状态 = 一个 chip。**层数写在 chip 里**（1 层不写数字，其余写）——
- * "力量 3" 与 "力量" 是两种局面，只写名字等于没说。
- */
 .status-chip {
-  display: inline-block;
-  /* §389：状态 chip 要能指（显示"这个状态做什么"）。它们很小、且在敌人名牌/英雄头顶，
-     不会挡住拖牌落到敌人身上（那一片是 3D 敌人的身体，不是标签）。 */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
   pointer-events: auto;
   cursor: help;
-  padding: 0 4px;
-  border-radius: 5px;
-  background: rgba(120, 160, 210, 0.16);
-  border: 1px solid rgba(120, 160, 210, 0.32);
-  color: #cfe3f7;
+  user-select: none;
+  transition: transform 120ms ease;
+}
+
+.status-chip:hover {
+  transform: scale(1.14);
+}
+
+.status-chip__icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(6, 10, 18, 0.78));
+}
+
+.status-chip__fallback {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(22, 34, 52, 0.85);
+  color: #eef5ff;
   font-size: 10px;
-  line-height: 1.5;
-  white-space: nowrap;
+  font-weight: 700;
+}
+
+.status-chip__badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #172336;
+  border: 1.5px solid #e8f1ff;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.82);
+  pointer-events: none;
+}
+
+.status-chip__badge.is-negative {
+  background: #7c2430;
+  border-color: #ffb0ba;
+  color: #fff0f2;
 }
 
 .enemy-label__status {
@@ -204,28 +294,32 @@ body,
   pointer-events: auto;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 2px;
-  max-width: 140px;
+  gap: 6px;
+  max-width: 196px;
+  padding: 3px 2px 2px;
 }
 
 /*
  * 英雄状态：钉在英雄头顶（位置由 `layout.hero` 的投影点驱动，见 `TextOverlay` 的 rAF）。
- * `pointer-events: none`：它盖在战场上方，不该抢拖牌的手势。
+ * 横向换行排布，后期十几层状态也不会把头顶撑飞。
  */
 .hero-status {
   position: absolute;
   left: 0;
   top: 0;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
+  max-width: 224px;
   will-change: transform;
   /* 容器不吃事件（否则它盖住英雄那一侧），但**里面的 chip** 要能指（见 `.status-chip`）。 */
   pointer-events: none;
 }
 
-/* ── 详情卡 ───────────────────────────────────────────────────────────────── */
+/* ── 详情卡（背景色与手牌统一）───────────────────────────────────────────── */
 .detail-card {
   position: absolute;
   left: 50%;
@@ -234,10 +328,31 @@ body,
   width: min(86vw, 340px);
   padding: 18px 20px;
   border-radius: 14px;
-  background: linear-gradient(180deg, #1a2431 0%, #121a24 100%);
-  border: 1px solid rgba(140, 175, 210, 0.35);
+  background: var(--card-skill-bg, linear-gradient(165deg, #53728c 0%, #3a5268 100%));
+  border: 2px solid var(--card-skill-border, #aac8e0);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
   pointer-events: none;
+}
+
+.detail-card[data-kind="attack"] {
+  background: var(--card-attack-bg);
+  border-color: var(--card-attack-border);
+}
+
+.detail-card[data-kind="skill"] {
+  background: var(--card-skill-bg);
+  border-color: var(--card-skill-border);
+}
+
+.detail-card[data-kind="power"] {
+  background: var(--card-power-bg);
+  border-color: var(--card-power-border);
+}
+
+.detail-card[data-kind="curse"],
+.detail-card[data-kind="status"] {
+  background: var(--card-curse-bg);
+  border-color: var(--card-curse-border);
 }
 
 .detail-card__title {
@@ -383,51 +498,108 @@ body,
   background: rgba(4, 8, 12, 0.82);
 }
 .choice-panel {
-  width: min(92vw, 420px);
-  max-height: 82vh;
+  width: min(94vw, 760px);
+  max-height: 86vh;
   overflow-y: auto;
   padding: 18px 20px;
   border-radius: 14px;
-  background: #16202b;
+  background: #1a2636;
   border: 1px solid rgba(140, 175, 210, 0.4);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
 }
 .choice-panel__title { margin: 0 0 6px; font-size: 17px; color: #eaf3fb; }
 .choice-panel__hint { margin: 0 0 12px; font-size: 12px; color: #9fb3c6; }
-.choice-panel__options { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.choice-panel__options {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 10px;
+}
 .choice-option {
   width: 100%;
+  height: 100%;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(140, 175, 210, 0.35);
-  background: #1d2a37;
-  color: #dbe9f6;
-  font-size: 14px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 8px 8px 9px;
+  border-radius: 12px;
+  border: 2px solid var(--card-border, var(--card-skill-border, #aac8e0));
+  background: var(--card-bg, var(--card-skill-bg, linear-gradient(165deg, #53728c 0%, #3a5268 100%)));
+  color: #f6f9fe;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(8, 12, 22, 0.38);
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
 }
-.choice-option.is-selected { border-color: #7cc9ff; background: #22405a; }
-.choice-option__mark { width: 16px; color: #7cc9ff; font-weight: 700; }
-
-/*
- * §390：牌组选择器的每一行**等宽**（玩家报的"每一行只有一个选项让它们等宽"）。
- * 名字长度不齐 + 右边一个 id 列 ⇒ 行尾参差；现在：勾选/序号固定宽、卡面固定宽、
- * 名字吃满剩余（`flex: 1`）、原因列固定宽。
- */
-.deck-select-row {
+.choice-option:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(8, 12, 22, 0.5);
+}
+.choice-option:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.choice-option.is-selected {
+  border-color: #ffe28a;
+  box-shadow: 0 0 0 2px rgba(255, 226, 138, 0.55), 0 8px 20px rgba(8, 12, 22, 0.55);
+}
+.choice-option__head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 5px;
+  min-height: 20px;
 }
-.deck-select-index { width: 2.2em; text-align: right; flex: none; }
-.deck-select-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deck-select-why { flex: none; }
-/* §384：选牌弹窗的一行 = 勾选 + 二维卡面 + 中文名 +（种类·费用·稀有度）。 */
-.choice-option__sub { margin-left: auto; font-size: 11px; color: #9fb3c6; white-space: nowrap; }
+.choice-option__mark {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: rgba(12, 18, 30, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffe28a;
+  font-size: 11px;
+  font-weight: 800;
+}
+.choice-option.is-selected .choice-option__mark {
+  background: #e5a938;
+  border-color: #fff4c9;
+  color: #1f1406;
+}
+.choice-option__title {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choice-option__art {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  background: transparent;
+}
+.choice-option__sub {
+  font-size: 10px;
+  color: rgba(235, 243, 255, 0.88);
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(12, 18, 30, 0.38);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .choice-panel__refusal { margin: 0 0 10px; font-size: 12px; color: #ff9d8a; }
 .choice-panel__actions { display: flex; gap: 10px; justify-content: flex-end; }
 .choice-button {

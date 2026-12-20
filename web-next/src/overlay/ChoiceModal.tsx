@@ -25,7 +25,14 @@ import { Badge } from "../assets/Badge.js";
 import { badgeLook } from "../assets/registry.js";
 import type { PendingChoice } from "../wasm/snapshot";
 import { choiceOptionLabel, choiceSentence } from "../view/choiceText";
+import cardMeta from "../view/cardMeta.js";
 import { CardTip, type TipRequest } from "../run/overlays/CardTip.js";
+
+function cardSurfaceKind(id: string): string {
+  const table = cardMeta as Record<string, { kind?: string }>;
+  const meta = table[id] ?? table[id.replace(/\++$/, "")];
+  return meta?.kind ?? "skill";
+}
 
 export interface ChoiceModalProps {
   readonly choice: PendingChoice;
@@ -61,15 +68,17 @@ export function ChoiceModal({ choice, onPick, onConfirm, onClear, refusal }: Cho
             // §384：中文名 + 种类/费用/稀有度。`option.title` 是内核的**英文** NameKey，
             // 只在"这一条没翻译"时当第二层回退（见 `choiceOptionLabel`）。
             const label = choiceOptionLabel(option);
+            const kind = cardSurfaceKind(option.id);
             const request: TipRequest = { kind: "card", id: option.id };
             return (
               <li key={option.index}>
                 <button
                   type="button"
-                  className={`choice-option${option.selected ? " is-selected" : ""}`}
+                  className={`choice-option card-surface--${kind}${option.selected ? " is-selected" : ""}${option.id.endsWith("+") ? " is-upgraded" : ""}`}
                   data-choice-option={option.index}
                   data-selected={option.selected ? "1" : "0"}
                   data-choice-card={option.id}
+                  data-kind={kind}
                   disabled={!option.selected && atMax}
                   // 指着/聚焦/触摸按下都亮详情（与商店、奖励屏同一套手势）。
                   onPointerEnter={() => setTip(request)}
@@ -77,19 +86,24 @@ export function ChoiceModal({ choice, onPick, onConfirm, onClear, refusal }: Cho
                   onPointerDown={() => setTip(request)}
                   onClick={() => onPick(option.index, !option.selected)}
                 >
-                  <span className="choice-option__mark">{option.selected ? "✓" : ""}</span>
-                  {/* 二维卡面：与商店/奖励屏**同一个**素材注册表（两位字母 + 调色板）。 */}
-                  <Badge
-                    look={badgeLook("cards", option.id)}
-                    size="sm"
-                    upgraded={option.id.endsWith("+")}
-                    title={option.id}
-                  />
-                  <span className="choice-option__title" data-choice-name>
-                    {label.name}
-                  </span>
+                  <div className="choice-option__head">
+                    <span className="choice-option__mark">{option.selected ? "✓" : ""}</span>
+                    <span className="choice-option__title" data-choice-name>
+                      {label.name}
+                    </span>
+                  </div>
+                  {/* 无底色大尺寸 2D 矢量卡面（背景与战斗手牌统一） */}
+                  <div className="choice-option__art">
+                    <Badge
+                      look={badgeLook("cards", option.id)}
+                      variant="card-art"
+                      size="lg"
+                      upgraded={option.id.endsWith("+")}
+                      title={option.id}
+                    />
+                  </div>
                   {label.subtitle && (
-                    <span className="choice-option__sub muted" data-choice-sub>
+                    <span className="choice-option__sub" data-choice-sub>
                       {label.subtitle}
                     </span>
                   )}

@@ -21,6 +21,10 @@ export interface CardScreen {
    * 文字要落在**牌面上**，所以用这个；`w` 只用来算占位与叠放。
    */
   faceW: number;
+  /** 牌面投影出的实际高度（不含旋转外接框膨胀）。 */
+  faceH?: number;
+  /** 牌面 3D 旋转角（弧度）。 */
+  angle?: number;
   /**
    * **露出来的宽度**：`min(w, 相邻牌中心的间距)`。
    *

@@ -19,6 +19,7 @@
 // * 底部一个"跳过 / 继续"，**永远可点** —— 玩家可能不想要任何一张牌（牌组越薄越好）。
 
 import { Badge } from "../../assets/Badge.js";
+import { FullCardFace } from "../../assets/CardFace.js";
 import { badgeLook } from "../../assets/registry.js";
 import { displayName } from "../../i18n/index.js";
 import { tipHandlers, type TipRequest } from "../overlays/tipStore.js";
@@ -89,7 +90,7 @@ export function RewardScene({
             </span>
             <span className="reward-label">药水</span>
             <span className="reward-value reward-with-badge">
-              <Badge look={badgeLook("potions", potion)} title={potion} />
+              <Badge look={badgeLook("potions", potion)} size="md" title={potion} />
               {displayName("potions", potion)}
             </span>
             <button type="button" data-take-potion disabled={busy} onClick={onTakePotion}>
@@ -109,7 +110,7 @@ export function RewardScene({
             </span>
             <span className="reward-label">遗物</span>
             <span className="reward-value reward-with-badge">
-              <Badge look={badgeLook("relics", relic)} title={relic} />
+              <Badge look={badgeLook("relics", relic)} size="md" title={relic} />
               {displayName("relics", relic)}
             </span>
             <button type="button" data-take-relic disabled={busy} onClick={onTakeRelic}>
@@ -134,16 +135,7 @@ export function RewardScene({
             {...tipProps({ kind: "card", id: card.id })}
             onClick={() => onTakeCard(card.slot)}
           >
-            {/*
-              ⚠️ 中文名**优先用 i18n**：内核的 `reward_card_title` 是 `CARD.NameKey`（英文
-              `Spot Weakness`），直接显示会让中文界面里混进英文牌名。
-            */}
-            <span className="reward-card-head">
-              {/* 卡面素材：两位字母 + 调色板（`assets/registry.ts` 的流水线产物）。 */}
-              <Badge look={badgeLook("cards", card.id)} size="md" upgraded={card.id.endsWith("+")} title={card.id} />
-              <span className="reward-card-title">{displayName("cards", card.id) || card.title}</span>
-            </span>
-            <span className="reward-card-id muted">{card.id}</span>
+            <FullCardFace id={card.id} fallbackTitle={card.title} />
           </button>
         ))}
         {cards.length === 0 && <p className="muted">这一场没有给牌。</p>}

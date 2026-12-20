@@ -1,19 +1,13 @@
-// 三维敌人的**渲染**：把 `geometry.ts` 的原型数据画成 three.js 基本体。
-//
-// 三个设计点：
-//
-// 1. **渲染层不认具体敌人**：它只吃 `EnemyLook`（原型 + 调色板 + 缩放 + 是否 Boss）。
-//    加一个敌人只改清单，加一个原型只改目录 —— 渲染代码不动。
-// 2. **几何体共享**：同一种基本体（球/盒/锥/柱/环/八面体/胶囊）在整个场景里**只有一份**
-//    geometry，靠 `scale` 变形。理由：61 个敌人 × 5 个基本体 = 300+ 个网格，每个各建一份
-//    geometry 会白白吃显存（P6 记过"每张牌一份几何体"的老账）。
-// 3. **没有资源加载**：这一版刻意不碰 GLB（`docs/ui-p5-beats.md` §6）。所以"素材缺失"只可能
-//    来自"清单里没有这个 id"，而那条路径在注册表里被计数。
+// 3D Enemy Renderer: renders the authored cel-shaded GLB actor for all 61 real enemies
+// (cached via `GlbActor` + `nprShader`), falling back gracefully to procedural archetype
+// geometry for abstract archetype previews (`assets.html` archetypes tab) or while loading.
 
 import { useMemo } from "react";
 import * as THREE from "three";
 import type { EnemyLook } from "../assets/registry";
 import type { Shape } from "../assets/geometry";
+import { enemyGlbUrl } from "../assets/artUrls";
+import { GlbActor } from "./GlbActor";
 
 /** 单位几何体（模块级共享；`size` 用 `scale` 表达）。 */
 const UNIT: Record<Shape, () => THREE.BufferGeometry> = {
@@ -44,18 +38,17 @@ export interface EnemyFigureProps {
   readonly yaw?: number;
   /** 不参与射线（敌人命中仍由 `hitTest` 的圆形负责，网格不接事件）。 */
   readonly opacity?: number;
+  /** 是否已被击败（触发死亡动画并压暗）。 */
+  readonly dead?: boolean;
+  /** 可选：受击/攻击等一次性战斗动画触发信号。 */
+  readonly clipTrigger?: { readonly clip: string; readonly seq: number } | null;
+  /** 强制使用程序化几何原型（素材库“原型”页用）。 */
+  readonly forceProcedural?: boolean;
 }
 
-/**
- * 一个敌人 = 一个 group，里面是原型的基本体。
- *
- * ⚠️ 网格**不挂任何事件**（`raycast` 被清空）：命中判定统一走 `input/hitTest` 的屏幕圆形，
- * 两套几何（射线 vs 圆形）并存会让边缘出现"绿环亮着但点不中"（P1 的老账）。
- */
-export function EnemyFigure({ look, position = [0, 0, 0], yaw = 0, opacity = 1 }: EnemyFigureProps) {
+function ProceduralEnemy({ look, opacity }: { look: EnemyLook; opacity: number }) {
   const parts = look.figure.parts;
   const scale = look.scale * (look.boss ? 1.08 : 1);
-  // 材质按角色建一次（同一敌人内三种颜色）。
   const materials = useMemo(() => {
     const make = (color: string) =>
       new THREE.MeshStandardMaterial({
@@ -73,7 +66,7 @@ export function EnemyFigure({ look, position = [0, 0, 0], yaw = 0, opacity = 1 }
   }, [look.palette.body, look.palette.accent, look.palette.eye, opacity]);
 
   return (
-    <group position={position as unknown as THREE.Vector3Tuple} rotation={[0, yaw, 0]} scale={scale}>
+    <group scale={scale}>
       {parts.map((part, index) => (
         <mesh
           key={index}
@@ -87,11 +80,50 @@ export function EnemyFigure({ look, position = [0, 0, 0], yaw = 0, opacity = 1 }
           receiveShadow={false}
         />
       ))}
-      {/* Boss 多一圈光环：一眼能看出"这是 Boss"，不靠体型猜。 */}
+    </group>
+  );
+}
+
+/**
+ * 一个敌人 = 一个 group。
+ * 真实敌人（清单 61 只）直接渲染预制三渲二 GLB 模型与骨骼动画；
+ * 抽象原型预览（或加载瞬间）无缝回退到程序化几何体。
+ *
+ * ⚠️ 网格**不挂任何事件**（`raycast` 被清空）：命中判定统一走 `input/hitTest` 的屏幕圆形。
+ */
+export function EnemyFigure({
+  look,
+  position = [0, 0, 0],
+  yaw = 0,
+  opacity = 1,
+  dead = false,
+  clipTrigger = null,
+  forceProcedural = false,
+}: EnemyFigureProps) {
+  const glbUrl = forceProcedural ? null : enemyGlbUrl(look.id);
+  const procedural = <ProceduralEnemy look={look} opacity={opacity} />;
+
+  return (
+    <group position={position as unknown as THREE.Vector3Tuple} rotation={[0, yaw, 0]}>
+      {glbUrl ? (
+        <GlbActor
+          url={glbUrl}
+          scale={1.18}
+          yOffset={-0.54}
+          opacity={opacity}
+          dead={dead}
+          clipTrigger={clipTrigger}
+          outlinePx={look.boss ? 2.8 : 2.5}
+          fallback={procedural}
+        />
+      ) : (
+        procedural
+      )}
+      {/* Boss 专属圣坛光环 */}
       {look.boss && (
-        <mesh rotation={[1.57, 0, 0]} position={[0, -0.42, 0]} raycast={() => {}}>
-          <torusGeometry args={[0.62, 0.03, 8, 32]} />
-          <meshBasicMaterial color={look.palette.accent} transparent opacity={0.55} />
+        <mesh rotation={[1.57, 0, 0]} position={[0, -0.52, 0]} raycast={() => {}}>
+          <torusGeometry args={[0.66, 0.028, 8, 36]} />
+          <meshBasicMaterial color={look.palette.accent} transparent opacity={0.62} toneMapped={false} />
         </mesh>
       )}
     </group>

@@ -1,0 +1,51 @@
+name: Deploy Static Web Game to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "web-next/dist/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare static site bundle from web-next/dist
+        run: |
+          rm -rf _pages_site
+          mkdir -p _pages_site
+          cp -r web-next/dist/. _pages_site/
+          # Keep repo's web-next/dist/index.html intact for P1/P2 regression gates,
+          # while serving the full playable game (run.html) at the GitHub Pages root.
+          cp _pages_site/index.html _pages_site/combat-fixture.html
+          cp _pages_site/run.html _pages_site/index.html
+          touch _pages_site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_pages_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

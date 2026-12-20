@@ -26,7 +26,8 @@ import type { PendingChoice } from "../wasm/snapshot";
 import { WasmHost } from "../wasm/host";
 import { GameStore } from "../wasm/store";
 import { TextOverlay } from "../overlay/TextOverlay";
-import { Stage } from "../stage/Stage";
+import { Stage, type ClipTrigger } from "../stage/Stage";
+import { inferCombatKindFromEnemies, resolveCombatBackdrop, type CombatKind } from "../stage/backdrops";
 import { layout } from "../stage/layout";
 import { enemyAtScreen, cardAtScreen } from "../input/hitTest";
 import { MachineStore } from "../store";
@@ -172,6 +173,10 @@ export interface CombatScreenProps {
   readonly onPotionTarget?: (slot: number, enemySlot: number) => void;
   /** 取消选目标（Esc / 点空白）。 */
   readonly onPotionCancel?: () => void;
+  /** 当前幕数（1 / 2 / 3），决定 3D 战斗背景画布色调。 */
+  readonly act?: number;
+  /** 战斗类型（normal / elite / boss），决定 3D 战斗画布主题。 */
+  readonly combatKind?: CombatKind;
 }
 
 export function CombatScreen(props: CombatScreenProps) {
@@ -258,6 +263,18 @@ export function CombatScreen(props: CombatScreenProps) {
   const directorRef = useRef(director);
   directorRef.current = director;
   const [detailSlot, setDetailSlot] = useState(-1);
+  const [heroAnim, setHeroAnim] = useState<ClipTrigger | null>(null);
+  const [enemyAnims, setEnemyAnims] = useState<Record<number, ClipTrigger>>({});
+  const animSeqRef = useRef(0);
+  const triggerHeroAnim = useCallback((clip: string) => {
+    animSeqRef.current += 1;
+    setHeroAnim({ clip, seq: animSeqRef.current });
+  }, []);
+  const triggerEnemyAnim = useCallback((slot: number, clip: string) => {
+    animSeqRef.current += 1;
+    const seq = animSeqRef.current;
+    setEnemyAnims((prev) => ({ ...prev, [slot]: { clip, seq } }));
+  }, []);
   // [P1-UX] Hover 仅为表现层状态，不影响游戏规则与 Action 列表。
   const [hoverCardSlot, setHoverCardSlot] = useState(-1);
   const [hoveredEnemySlot, setHoveredEnemySlot] = useState(-1);
@@ -385,6 +402,10 @@ export function CombatScreen(props: CombatScreenProps) {
           targetSlot: result.targetSlot,
           card: card ? card.id : "?",
         });
+        if (card) {
+          triggerHeroAnim(card.kind === "attack" ? "attack_light" : card.kind === "power" ? "cast" : "defend");
+          if (card.targeted && result.targetSlot >= 0) triggerEnemyAnim(result.targetSlot, "hit");
+        }
         flash("已出牌 · 动作已提交", "success");
       } else {
         // 真 wasm：动作表里的 `actionIndex` 就是 `rd_env_step` 的入参，**不要**自己再映射一层。
@@ -413,6 +434,19 @@ export function CombatScreen(props: CombatScreenProps) {
         } else {
           const outcome = wasm.game.dispatch(action);
           if (outcome.accepted) {
+            // 触发主角出牌时的 3D 战斗动作
+            if (card) {
+              const costNum = Number(card.cost);
+              const heroClip =
+                card.kind === "attack"
+                  ? costNum >= 2
+                    ? "attack_heavy"
+                    : "attack_light"
+                  : card.kind === "power"
+                    ? "cast"
+                    : "defend";
+              triggerHeroAnim(heroClip);
+            }
             // 演出文案来自内核的 beat（不再靠观察向量 diff 猜"发生了什么"）。
             const line = describeBeats(outcome.beats, outcome.beatsDropped);
             flash(line || "已出牌", "success");
@@ -604,6 +638,23 @@ export function CombatScreen(props: CombatScreenProps) {
       const planned = planBeats(latest.beats, latest.dropped, { reducedMotion: motionOff }, {
         appearanceOf,
       });
+      if (!motionOff) {
+        for (const eff of planned.effects) {
+          if (eff.tone === "damage" || eff.tone === "dot") {
+            if (eff.at >= 0) triggerEnemyAnim(eff.at, "hit");
+            else if (eff.at === -1) triggerHeroAnim("hit");
+          } else if (eff.tone === "block" && eff.at >= 0) {
+            triggerEnemyAnim(eff.at, "defend");
+          } else if (eff.tone === "buff" && eff.at >= 0) {
+            triggerEnemyAnim(eff.at, "cast");
+          }
+        }
+        for (const rawBeat of latest.beats) {
+          if (rawBeat.actor >= 0 && rawBeat.target === -1) {
+            triggerEnemyAnim(rawBeat.actor, "attack_light");
+          }
+        }
+      }
       setDirector((current) => enqueueBeats(current, planned));
     };
     consume();
@@ -756,11 +807,23 @@ export function CombatScreen(props: CombatScreenProps) {
   }, [store, scene, view, wasm, wasmError, detailSlot, modalOpen, hoverCardSlot, hoveredEnemySlot,
       onDetail, choice, onChoicePick, onChoiceConfirm, onChoiceClear]);
 
+  const backdropTheme = useMemo(
+    () =>
+      resolveCombatBackdrop(
+        props.act ?? 1,
+        props.combatKind ?? inferCombatKindFromEnemies(view.enemies.map((e) => e.defId))
+      ),
+    [props.act, props.combatKind, view.enemies]
+  );
+
   return (
     // `data-scene="SC-03b"`：闸门 34 用它断言"画出来的那一屏 == 算出来的那一屏"。
-    // 战斗屏是唯一一个**不**由 `run/scenes/*` 画的场景（3D 那套在 P1/P2 已经建好），
-    // 所以这个标记必须由它自己打。
-    <div className="app" data-scene="SC-03b">
+    <div
+      className="app"
+      data-scene="SC-03b"
+      data-combat-theme={backdropTheme.id}
+      style={{ background: backdropTheme.cssBackground }}
+    >
       <Canvas
         key={canvasKey}
         className="stage"
@@ -817,6 +880,10 @@ export function CombatScreen(props: CombatScreenProps) {
           followPointer={activePointer.current !== null && state.phase !== "idle"}
           legalTargets={state.options.filter((o) => o.slot >= 0).map((o) => o.slot)}
           onCardDown={onCardDown}
+          act={props.act ?? 1}
+          combatKind={props.combatKind}
+          heroAnim={heroAnim}
+          enemyAnims={enemyAnims}
         />
         <Hud
           hp={view.hero.hp}

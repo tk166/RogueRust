@@ -17,8 +17,15 @@ import { useMemo, useState } from "react";
 import { Badge } from "../../assets/Badge.js";
 import { badgeLook } from "../../assets/registry.js";
 import { displayName } from "../../i18n/index.js";
+import cardMeta from "../../view/cardMeta.js";
 import { deckPickAllowed, deckPickCopy, type DeckPickPurpose } from "../models.js";
 import { tipHandlers } from "./tipStore.js";
+
+function cardSurfaceKind(id: string): string {
+  const table = cardMeta as Record<string, { kind?: string }>;
+  const meta = table[id] ?? table[id.replace(/\++$/, "")];
+  return meta?.kind ?? "skill";
+}
 
 export interface DeckSelectOverlayProps {
   readonly purpose: DeckPickPurpose;
@@ -89,33 +96,42 @@ export function DeckSelectOverlay({
         />
 
         <ul className="deck-select-list" data-deck-count={deck.length}>
-          {rows.map((row) => (
-            <li key={row.index}>
-              <button
-                type="button"
-                className={row.allowed ? "deck-select-row" : "deck-select-row is-disabled"}
-                data-deck-pick={row.index}
-                data-deck-pick-id={row.id}
-                data-deck-allowed={row.allowed ? "1" : "0"}
-                disabled={!row.allowed || busy || !copy.actionable}
-                title={row.allowed ? undefined : "这张牌已经升级过了"}
-                // §389/§390：指着就显示"种类 · 费用 · 稀有度 + 规则"（与商店/奖励同一个面板）。
-                {...tipHandlers({ kind: "card", id: row.id })}
-                onClick={() => onPick(row.index)}
-              >
-                <span className="deck-select-index muted">{row.index + 1}</span>
-                {/* §390：二维卡面（两位字母 + 调色板），与商店/奖励同一张素材表。 */}
-                <Badge
-                  look={badgeLook("cards", row.id)}
-                  size="sm"
-                  upgraded={row.id.endsWith("+")}
-                  title={row.id}
-                />
-                <span className="deck-select-name">{row.name}</span>
-                {!row.allowed && <span className="deck-select-why">已升级</span>}
-              </button>
-            </li>
-          ))}
+          {rows.map((row) => {
+            const kind = cardSurfaceKind(row.id);
+            return (
+              <li key={row.index}>
+                <button
+                  type="button"
+                  className={`deck-select-row card-surface--${kind}${row.allowed ? "" : " is-disabled"}${row.id.endsWith("+") ? " is-upgraded" : ""}`}
+                  data-deck-pick={row.index}
+                  data-deck-pick-id={row.id}
+                  data-deck-allowed={row.allowed ? "1" : "0"}
+                  data-kind={kind}
+                  disabled={!row.allowed || busy || !copy.actionable}
+                  title={row.allowed ? undefined : "这张牌已经升级过了"}
+                  // §389/§390：指着就显示"种类 · 费用 · 稀有度 + 规则"（与商店/奖励同一个面板）。
+                  {...tipHandlers({ kind: "card", id: row.id })}
+                  onClick={() => onPick(row.index)}
+                >
+                  <div className="deck-select-row__head">
+                    <span className="deck-select-index">#{row.index + 1}</span>
+                    <span className="deck-select-name">{row.name}</span>
+                  </div>
+                  {/* 无底色大尺寸 2D 矢量卡面（背景与战斗手牌统一） */}
+                  <div className="deck-select-row__art">
+                    <Badge
+                      look={badgeLook("cards", row.id)}
+                      variant="card-art"
+                      size="lg"
+                      upgraded={row.id.endsWith("+")}
+                      title={row.id}
+                    />
+                  </div>
+                  {!row.allowed && <span className="deck-select-why">已升级</span>}
+                </button>
+              </li>
+            );
+          })}
           {rows.length === 0 && <li className="muted">没有匹配的牌</li>}
         </ul>
 

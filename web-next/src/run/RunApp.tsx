@@ -25,6 +25,7 @@ import { CombatScreen } from "../combat/CombatScreen";
 import { Badge } from "../assets/Badge.js";
 import { badgeLook } from "../assets/registry.js";
 import { displayName } from "../i18n/index.js";
+import cardMeta from "../view/cardMeta.js";
 import { WasmHost } from "../wasm/host";
 import { beltHasRoom, campfireOptionsFromMask, unknownCampfireBits, shelfRows, type DeckPickPurpose } from "./models.js";
 import { BOSS_SENTINEL, nodeKindLabel } from "./observe.js";
@@ -204,7 +205,12 @@ export function RunApp() {
     base === SCENE.combat && state.combat ? state.combat.hero.hpMax : (run?.healthMax ?? 0);
 
   return (
-    <div className="run-shell" data-scene-base={base} data-scene-overlays={scene.overlays.join(",")}>
+    <div
+      className="run-shell"
+      data-scene-base={base}
+      data-act={state.act}
+      data-scene-overlays={scene.overlays.join(",")}
+    >
       {/* ── 常驻顶栏：HP / 金币 / 层数 / 牌组 / 遗物 / 药水 ─────────────────── */}
       <header className="run-topbar">
         <div className="run-hp" data-run-hp={run ? `${liveHp}/${liveHpMax}` : ""}>
@@ -417,9 +423,12 @@ export function RunApp() {
             host={store.hostForCombat}
             game={store.combat}
             frozen={blocked}
+            act={state.act || 1}
+            combatKind={(() => {
+              const nk = run && run.node >= 0 && map ? (map.byIndex.get(run.node)?.kind ?? 1) : 1;
+              return nk === 7 ? "boss" : nk === 2 ? "elite" : "normal";
+            })()}
             onFinish={() => store.fightEnd()}
-            // §411：把"正在等目标的药水槽"交给战斗屏 —— 它以前只用来显示提示文字，
-            // 于是"选目标"之后点敌人没有反应（恐惧药水卡住）。
             potionTargeting={potionTargeting}
             onPotionTarget={(slot, enemySlot) => {
               store.usePotion(slot, enemySlot);
@@ -647,14 +656,34 @@ export function RunApp() {
         <div className="run-overlay" data-deck-overlay onClick={() => setShowDeck(false)}>
           <div className="run-overlay-card run-deck" onClick={(event) => event.stopPropagation()}>
             <h3>牌组 · {state.deck.length} 张</h3>
-            <ul className="run-deck-list">
-              {deckGroups.map(([id, count]) => (
-                <li key={id} data-deck-card={id}>
-                  <Badge look={badgeLook("cards", id)} title={id} upgraded={id.endsWith("+")} />
-                  <span>{displayName("cards", id)}</span>
-                  <span className="muted"> ×{count}</span>
-                </li>
-              ))}
+            <ul className="run-deck-list card-picker-grid">
+              {deckGroups.map(([id, count]) => {
+                const table = cardMeta as Record<string, { kind?: string }>;
+                const kind = (table[id] ?? table[id.replace(/\++$/, "")])?.kind ?? "skill";
+                return (
+                  <li
+                    key={id}
+                    className={`card-picker-tile card-surface--${kind}${id.endsWith("+") ? " is-upgraded" : ""}`}
+                    data-deck-card={id}
+                    data-kind={kind}
+                    {...tipHandlers({ kind: "card", id })}
+                  >
+                    <div className="card-picker-tile__head">
+                      <span className="deck-select-name">{displayName("cards", id)}</span>
+                      <span className="card-picker-tile__count">×{count}</span>
+                    </div>
+                    <div className="card-picker-tile__art">
+                      <Badge
+                        look={badgeLook("cards", id)}
+                        variant="card-art"
+                        size="lg"
+                        upgraded={id.endsWith("+")}
+                        title={id}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
             <button type="button" data-deck-close onClick={() => setShowDeck(false)}>
               关闭

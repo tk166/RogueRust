@@ -1,18 +1,11 @@
 // 商店（`SC-05`，`pending == 2`）：四类货架 + 一次删卡服务。
-//
-// ## 交互设计
-//
-// 1. **价格只显示内核给的那一份**（`rd_run_shop_*_price` 已经算上会员卡/涨价）。页面自己算价
-//    必然与内核漂，而"显示 100 却收 120"是最难查的那种 bug。
-// 2. **买不起 ≠ 不可点**：买不起的按钮**能点**，点了给一句"金币不够（还差 N）"。禁用按钮
-//    说不出差多少，玩家只能自己算。
-// 3. **已售的货位保留位置**（`price < 0`）：整排忽然少一格会让玩家以为界面跳了。
-// 4. **删卡服务每家店一次**（`§343`）：用 `removalAvailable()` 决定，不看"我买过没有"。
-// 5. **离开永远可点**：商店不是必经关卡。
+// 改动要点：卡牌与无色牌货架直接展示完整的 2D 实体卡面图（含费用、矢量插画、种类/稀有度、规则说明与价格），
+// 遗物与药水货架展示清晰的大尺寸 2D SVG 图标与价格。
 
 import { Badge } from "../../assets/Badge.js";
+import { FullCardFace } from "../../assets/CardFace.js";
 import { badgeLook, type BadgeKind } from "../../assets/registry.js";
-import { displayName } from "../../i18n/index.js";
+import { displayName, displayText } from "../../i18n/index.js";
 import { removalUsable, type ShelfRow } from "../models.js";
 import { tipHandlers, type TipKind, type TipRequest } from "../overlays/tipStore.js";
 
@@ -33,7 +26,6 @@ export interface ShopSceneProps {
   readonly busy?: boolean;
 }
 
-/** 货架 → 二维素材表（无色牌复用 `cards` 表：它也是卡）。 */
 function badgeKindOf(kind: ShopShelfView["kind"]): BadgeKind {
   switch (kind) {
     case "card":
@@ -46,7 +38,6 @@ function badgeKindOf(kind: ShopShelfView["kind"]): BadgeKind {
   }
 }
 
-/** 货架 → 详情面板的种类（`colorless` 也是卡）。 */
 function tipKindOf(kind: ShopShelfView["kind"]): TipKind {
   switch (kind) {
     case "card":
@@ -84,7 +75,6 @@ export function ShopScene({
   busy = false,
 }: ShopSceneProps) {
   const canRemove = removalUsable(removalAvailable, removePrice, gold);
-  // §389：面板由外壳统一画，这里只负责"指哪一件"。
   const tip = (request: TipRequest) => tipHandlers(request);
   return (
     <section className="scene scene-shop" data-scene="SC-05">
@@ -96,53 +86,112 @@ export function ShopScene({
         </p>
       </header>
 
-      {shelves.map((shelf) => (
-        <div className="shop-shelf" data-shelf={shelf.kind} key={shelf.kind}>
-          <h3 className="shop-shelf-title">{shelf.title}</h3>
-          <div className="shop-rows">
-            {shelf.rows.map((row) => {
-              const sold = !row.forSale;
-              // §380："放不下"与"买不起"是两件事 —— 各给一句话，别让玩家自己猜。
-              const blocked = !sold && (!row.room || !row.affordable);
-              const why = sold ? "已售出" : !row.room ? "腰带满了" : !row.affordable ? `金币不够（还差 ${row.price - gold}）` : undefined;
-              return (
-                <button
-                  key={row.slot}
-                  type="button"
-                  className={[
-                    "shop-row",
-                    sold ? "is-sold" : "",
-                    blocked ? "is-unaffordable" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  data-shop-buy={`${shelf.kind}:${row.slot}`}
-                  data-price={row.price}
-                  data-sold={sold ? "1" : "0"}
-                  data-affordable={row.affordable ? "1" : "0"}
-                  data-room={row.room ? "1" : "0"}
-                  title={why}
-                  // ⚠️ `!row.room` 才禁用：腰带满了点也没用，而"买不起"必须能点（见头注释第 2 条）。
-                  disabled={busy || sold || !row.room}
-                  // §379：指着/按住就亮详情。**不拦 click** —— 点一下仍然直接买（触屏也一样）。
-                  {...tip({ kind: tipKindOf(shelf.kind), id: row.id, note: sold ? "已售出" : `${row.price} ◈` })}
-                  onClick={() => onBuy(shelf.kind, row.slot)}
-                >
-                  <span className="shop-row-name">
-                    {!sold && <Badge look={badgeLook(badgeKindOf(shelf.kind), row.id)} title={row.id} />}
-                    {sold ? "已售出" : shelfName(shelf.kind, row.id)}
-                  </span>
-                  <span className="shop-row-price">
-                    {sold ? "—" : `${row.price} ◈`}
-                  </span>
-                  {blocked && <span className="shop-row-why muted">{why}</span>}
-                </button>
-              );
-            })}
-            {shelf.rows.length === 0 && <p className="muted">这一排今天没货。</p>}
+      {shelves.map((shelf) => {
+        const isCardShelf = shelf.kind === "card" || shelf.kind === "colorless";
+        return (
+          <div className="shop-shelf" data-shelf={shelf.kind} key={shelf.kind}>
+            <h3 className="shop-shelf-title">{shelf.title}</h3>
+            <div className={isCardShelf ? "shop-card-grid" : "shop-item-grid"}>
+              {shelf.rows.map((row) => {
+                const sold = !row.forSale;
+                const blocked = !sold && (!row.room || !row.affordable);
+                const why = sold
+                  ? "已售出"
+                  : !row.room
+                    ? "腰带满了"
+                    : !row.affordable
+                      ? `金币不够（还差 ${row.price - gold}）`
+                      : undefined;
+
+                if (isCardShelf) {
+                  return (
+                    <button
+                      key={row.slot}
+                      type="button"
+                      className={[
+                        "shop-card-slot",
+                        sold ? "is-sold" : "",
+                        blocked ? "is-unaffordable" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      data-shop-buy={`${shelf.kind}:${row.slot}`}
+                      data-price={row.price}
+                      data-sold={sold ? "1" : "0"}
+                      data-affordable={row.affordable ? "1" : "0"}
+                      data-room={row.room ? "1" : "0"}
+                      title={why}
+                      disabled={busy || sold || !row.room}
+                      {...tip({
+                        kind: tipKindOf(shelf.kind),
+                        id: row.id,
+                        note: sold ? "已售出" : `${row.price} ◈`,
+                      })}
+                      onClick={() => onBuy(shelf.kind, row.slot)}
+                    >
+                      {sold ? (
+                        <div className="shop-card-sold">已售出</div>
+                      ) : (
+                        <FullCardFace id={row.id} colorless={shelf.kind === "colorless"} />
+                      )}
+                      <div className="shop-card-footer">
+                        <span className="shop-row-price">{sold ? "—" : `${row.price} ◈`}</span>
+                        {blocked && <span className="shop-row-why muted">{why}</span>}
+                      </div>
+                    </button>
+                  );
+                }
+
+                // 遗物 / 药水货架：大尺寸 2D SVG 图标 + 名称 + 简述 + 价格
+                const desc = displayText(badgeKindOf(shelf.kind), row.id) || "";
+                return (
+                  <button
+                    key={row.slot}
+                    type="button"
+                    className={[
+                      "shop-row shop-row--item",
+                      sold ? "is-sold" : "",
+                      blocked ? "is-unaffordable" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    data-shop-buy={`${shelf.kind}:${row.slot}`}
+                    data-price={row.price}
+                    data-sold={sold ? "1" : "0"}
+                    data-affordable={row.affordable ? "1" : "0"}
+                    data-room={row.room ? "1" : "0"}
+                    title={why}
+                    disabled={busy || sold || !row.room}
+                    {...tip({
+                      kind: tipKindOf(shelf.kind),
+                      id: row.id,
+                      note: sold ? "已售出" : `${row.price} ◈`,
+                    })}
+                    onClick={() => onBuy(shelf.kind, row.slot)}
+                  >
+                    <span className="shop-item-main">
+                      {!sold && (
+                        <Badge look={badgeLook(badgeKindOf(shelf.kind), row.id)} size="md" title={row.id} />
+                      )}
+                      <span className="shop-item-text">
+                        <span className="shop-row-name">
+                          {sold ? "已售出" : shelfName(shelf.kind, row.id)}
+                        </span>
+                        {!sold && desc && <span className="shop-item-desc muted">{desc}</span>}
+                      </span>
+                    </span>
+                    <span className="shop-item-right">
+                      <span className="shop-row-price">{sold ? "—" : `${row.price} ◈`}</span>
+                      {blocked && <span className="shop-row-why muted">{why}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+              {shelf.rows.length === 0 && <p className="muted">这一排今天没货。</p>}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       <div className="shop-service" data-shop-remove={removalAvailable}>
         <div>

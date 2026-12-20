@@ -14,7 +14,17 @@
 // 三个标签页切换；点一张牌看详情（标题 + id）；Esc / 关闭按钮收起。
 
 import { useMemo, useState } from "react";
+import { Badge } from "../../assets/Badge.js";
+import { badgeLook } from "../../assets/registry.js";
 import { displayName } from "../../i18n/index.js";
+import cardMeta from "../../view/cardMeta.js";
+import { tipHandlers } from "./tipStore.js";
+
+function cardSurfaceKind(id: string): string {
+  const table = cardMeta as Record<string, { kind?: string }>;
+  const meta = table[id] ?? table[id.replace(/\++$/, "")];
+  return meta?.kind ?? "skill";
+}
 
 export interface PileCard {
   readonly id: string;
@@ -36,6 +46,7 @@ export function PileOverlay({ piles, onClose }: PileOverlayProps) {
     const rows = active.cards.map((card) => ({
       id: card.id,
       name: displayName("cards", card.id) || card.title,
+      kind: cardSurfaceKind(card.id),
     }));
     // ⚠️ 抽牌堆（zone 0）**排序**：不泄露内部顺序（见文件头）。
     if (active.zone === 0) rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -67,11 +78,27 @@ export function PileOverlay({ piles, onClose }: PileOverlayProps) {
           ))}
         </div>
 
-        <ul className="deck-select-list" data-pile-cards={cards.length}>
+        <ul className="card-picker-grid" data-pile-cards={cards.length}>
           {cards.map((card, index) => (
-            <li key={`${card.id}-${index}`} data-pile-card={card.id}>
-              <span className="deck-select-name">{card.name}</span>
-              <span className="deck-select-id muted">{card.id}</span>
+            <li
+              key={`${card.id}-${index}`}
+              className={`card-picker-tile card-surface--${card.kind}${card.id.endsWith("+") ? " is-upgraded" : ""}`}
+              data-pile-card={card.id}
+              data-kind={card.kind}
+              {...tipHandlers({ kind: "card", id: card.id })}
+            >
+              <div className="card-picker-tile__head">
+                <span className="deck-select-name">{card.name}</span>
+              </div>
+              <div className="card-picker-tile__art">
+                <Badge
+                  look={badgeLook("cards", card.id)}
+                  variant="card-art"
+                  size="lg"
+                  upgraded={card.id.endsWith("+")}
+                  title={card.id}
+                />
+              </div>
             </li>
           ))}
           {cards.length === 0 && <li className="muted">空的。</li>}

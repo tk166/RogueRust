@@ -59,7 +59,7 @@ function Scene({ tab, columns, selected }: { tab: Tab; columns: number; selected
             : enemyLook(id);
         return (
           <group key={id} position={positions[index]} scale={tab === "enemies" ? 1.6 : 1.25}>
-            <EnemyFigure look={look} />
+            <EnemyFigure look={look} forceProcedural={tab === "archetypes"} />
           </group>
         );
       })}

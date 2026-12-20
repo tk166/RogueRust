@@ -14,6 +14,23 @@
 // * `SC-11b`（加牌）：候选几张 + "跳过"（`orrery` 每次都可以跳过）+ `singing_bowl` 的"+2 上限"；
 // * **不可关掉**：欠账必须还（内核会一直欠着），所以没有关闭按钮。
 
+import { FullCardFace } from "../../assets/CardFace.js";
+import cardMeta from "../../view/cardMeta.js";
+import { tipHandlers } from "./tipStore.js";
+
+function resolveOfferCardId(title: string): string | null {
+  const table = cardMeta as Record<string, unknown>;
+  if (table[title]) return title;
+  const slug = title
+    .trim()
+    .toLowerCase()
+    .replace(/\s*\+\s*$/, "+")
+    .replace(/[^a-z0-9+]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (table[slug] || table[slug.replace(/\++$/, "")]) return slug;
+  return null;
+}
+
 export interface PickupOverlayProps {
   /** `1` 移除 / `2` 升级 / `3` 改造 / `4` 改造并升级。 */
   readonly change: number;
@@ -56,22 +73,28 @@ export function PickupOverlay({
 
         {adding ? (
           <>
-            <ul className="run-deck-list" data-pickup-offers={offers.length}>
-              {offers.map((offer) => (
-                <li key={offer.slot}>
-                  <button
-                    type="button"
-                    className="deck-select-row"
-                    data-pickup-add={offer.slot}
-                    disabled={busy}
-                    onClick={() => onAddCard(offer.slot)}
-                  >
-                    <span className="deck-select-name">
-                      {offer.title || "（没有名字）"}
-                    </span>
-                  </button>
-                </li>
-              ))}
+            <ul className="pickup-offer-grid" data-pickup-offers={offers.length}>
+              {offers.map((offer) => {
+                const resolvedId = resolveOfferCardId(offer.title);
+                return (
+                  <li key={offer.slot}>
+                    <button
+                      type="button"
+                      className="reward-card pickup-offer-card"
+                      data-pickup-add={offer.slot}
+                      disabled={busy}
+                      {...(resolvedId ? tipHandlers({ kind: "card", id: resolvedId }) : {})}
+                      onClick={() => onAddCard(offer.slot)}
+                    >
+                      {resolvedId ? (
+                        <FullCardFace id={resolvedId} fallbackTitle={offer.title} />
+                      ) : (
+                        <span className="deck-select-name">{offer.title || "（没有名字）"}</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
               {offers.length === 0 && <li className="muted">没有候选（内核没给）。</li>}
             </ul>
             <div className="run-pickup-actions">

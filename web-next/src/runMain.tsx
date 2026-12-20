@@ -13,6 +13,7 @@ import { RunApp } from "./run/RunApp";
 // 第一版漏了这一行，于是 `run.html` 里 `.text-layer` 是 `position: static`：
 // 卡面文字飘在页面最下面（实测 y=1234，牌在 y=591）⇒ **看起来"卡面是空的"**。
 import "./styles.css";
+import "./assets/assets.css";
 
 /**
  * `?safe=44,34`：把安全区变量覆盖成指定像素。

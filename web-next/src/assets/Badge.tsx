@@ -1,29 +1,23 @@
-// 二维素材的**渲染**：两位大写字母 + 调色板（卡面 / 遗物 / 药水 / 状态共用）。
-//
-// ## 为什么是字母而不是图标
-//
-// 这一版要的是**流水线**，不是美术：字母徽章能把"每个 id 都有东西可画"这件事变得
-// **可断言**（DOM 里真的有两个字符、颜色来自清单）。将来换成图标/立绘时，替换的是
-// `Badge` 的内部实现，`registry.badgeLook()` 的接口不变。
-//
-// ## 可读性（沿用 P1 的结论）
-//
-// * 字号按容器自适应，但**最小 11px**（再小就只剩噪点）；
-// * 字母用高对比描边（`paint-order: stroke`），因为调色板里有浅色（bone）；
-// * `aria-label` 带上内容 id —— 屏幕阅读器与闸门都能读。
+// 2D Art Renderer: renders our authored transparent vector SVG artwork for all
+// cards (155 base -> 295 incl. upgrades), relics (152), potions (33), and visible statuses (74).
+// Falls back cleanly to the 2-letter palette badge ONLY when an internal hidden ID has no SVG.
+// Preserves all `data-asset-*` attributes and `.asset-badge__letters` for accessibility & gates.
 
+import { useState } from "react";
+import { badgeSvgUrl } from "./artUrls.js";
 import type { BadgeLook, BadgeKind } from "./registry";
 
 export interface BadgeProps {
   readonly look: BadgeLook;
-  /** 尺寸档：`sm` 手牌/列表/顶栏，`md` 奖励/商店卡片，`lg` 卡牌详情。 */
+  /** Icon size tier: `sm` (24px), `md` (38px), `lg` (64px). Ignored when `variant="card-art"`. */
   readonly size?: "sm" | "md" | "lg";
-  /** 是否显示右下角的升级角标（`+`）。 */
+  /** `icon`: compact square icon for relics/potions/statuses/lists. `card-art`: full framed 2D card artwork. */
+  readonly variant?: "icon" | "card-art";
+  /** Show bottom-right upgrade `+` badge. */
   readonly upgraded?: boolean;
   readonly title?: string;
 }
 
-/** 各表的中文名（诊断与 aria 用）。 */
 const KIND_LABEL: Record<BadgeKind, string> = {
   cards: "卡牌",
   relics: "遗物",
@@ -31,8 +25,82 @@ const KIND_LABEL: Record<BadgeKind, string> = {
   statuses: "状态",
 };
 
-export function Badge({ look, size = "sm", upgraded = false, title }: BadgeProps) {
-  const px = size === "lg" ? 56 : size === "md" ? 34 : 22;
+export function Badge({
+  look,
+  size = "sm",
+  variant = "icon",
+  upgraded = false,
+  title,
+}: BadgeProps) {
+  const svgUrl = badgeSvgUrl(look.kind, look.id);
+  const [imgBroken, setImgBroken] = useState(false);
+  const useSvg = Boolean(svgUrl) && !imgBroken;
+  const px = size === "lg" ? 64 : size === "md" ? 38 : 24;
+
+  if (variant === "card-art" && useSvg && svgUrl) {
+    return (
+      <span
+        className={`asset-badge asset-badge--card-art asset-badge--${size}`}
+        data-asset-badge={look.kind}
+        data-asset-id={look.id}
+        data-asset-letters={look.letters}
+        data-asset-svg="1"
+        aria-label={`${KIND_LABEL[look.kind]} ${title ?? look.id}（${look.letters}）`}
+        title={title ?? look.id}
+      >
+        <img
+          className="asset-badge__img asset-badge__img--card"
+          src={svgUrl}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          onError={() => setImgBroken(true)}
+        />
+        <span className="asset-badge__letters sr-only" aria-hidden>
+          {look.letters}
+        </span>
+        {upgraded && (
+          <span className="asset-badge__plus" aria-hidden>
+            +
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  if (useSvg && svgUrl) {
+    return (
+      <span
+        className={`asset-badge asset-badge--svg asset-badge--${size}`}
+        data-asset-badge={look.kind}
+        data-asset-id={look.id}
+        data-asset-letters={look.letters}
+        data-asset-svg="1"
+        aria-label={`${KIND_LABEL[look.kind]} ${title ?? look.id}（${look.letters}）`}
+        title={title ?? look.id}
+        style={{ width: px, height: px }}
+      >
+        <img
+          className="asset-badge__img"
+          src={svgUrl}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          onError={() => setImgBroken(true)}
+        />
+        <span className="asset-badge__letters sr-only" aria-hidden>
+          {look.letters}
+        </span>
+        {upgraded && (
+          <span className="asset-badge__plus" aria-hidden>
+            +
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  // Fallback for hidden internal statuses or missing assets
   return (
     <span
       className={`asset-badge asset-badge--${size}`}

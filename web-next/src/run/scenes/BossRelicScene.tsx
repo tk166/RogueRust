@@ -51,7 +51,7 @@ export function BossRelicScene({ clearedAct, nextAct, relics, onTake, busy = fal
             {...tipHandlers({ kind: "relic", id })}
             onClick={() => onTake(slot)}
           >
-            <Badge look={badgeLook("relics", id)} size="md" title={id} />
+            <Badge look={badgeLook("relics", id)} size="lg" title={id} />
             <span className="boss-relic-name">{displayName("relics", id)}</span>
             <span className="boss-relic-id muted">{id}</span>
           </button>

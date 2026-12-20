@@ -31,6 +31,10 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".wasm": "application/wasm",
   ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".glb": "model/gltf-binary",
+  ".webp": "image/webp",
+  ".png": "image/png",
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
